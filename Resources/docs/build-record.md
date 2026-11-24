@@ -24,6 +24,7 @@ What was built, and when. Dates and times are Pacific time. Each **Commit** is a
 | | First server deployment | Deployed to the shared Ubuntu server as a first live copy, with the lab switched off. | Project log |
 | **Fri 13 Nov 2026** | Moved to the team's project server | Live at **https://plar.airl.ca** with HTTPS, deployed the same way as the team's other projects. The earlier copy was removed. | Project log |
 | | Lab live, with links on the home page (09:52) | **Verify identity** and **Identity checks** buttons on the home page. The lab is switched on at plar.airl.ca and open without sign-in for now. Photos persist across updates. One-step deploy and health-check scripts. A full live test passed, and the test run was deleted. | Commit `f442435` |
+| | WellnessHub on the team server (evening) | A separate project: the WellnessHub app was deployed at https://wellness.airl.ca, the same way as the team's other projects. Its AI key was moved off the public page onto the server, on its own branch on GitHub. | Server records |
 | **Thu 19 Nov 2026** | Six roles (10:50) | Roles set to six for now: Student, Advisor (advisors also book interviews), Assessor, PLAR Manager, PLAR Director and Admin. Database rebuilt around them, with access rules for each and automated tests that sign in as every role. Each role has its own workspace. 8 demo accounts, synthetic only. | Commit `dc52a50` |
 | | Sign in with Microsoft (demo) | A "Sign in with Microsoft" button that opens a picker of the demo accounts. The connection to TRU's Microsoft sign-in is prepared, to switch on once TRU IT sets it up. | Commit `dc52a50` |
 | | Roles and access page | Admin page showing each role's purpose, duties and access, a table of what each role can do, the other TRU offices involved and what's still to confirm. | Commit `dc52a50` |
@@ -48,7 +49,6 @@ What was built, and when. Dates and times are Pacific time. Each **Commit** is a
 - **The full pipeline, checked live.** Capture, straightening, AI matching and review all work against the new storage, tested end to end with synthetic images.
 - **Backups and health checks.** Nightly backups cover the database and the stored files, and the health check now covers the new containers, HTTPS and backups.
 - **Admin panel shortcuts.** One-click buttons open the identity-check test and the results page for manual testing, and the "to check" flags for manual captures are gone.
-- **WellnessHub live on the team server.** The WellnessHub app was deployed alongside the other projects at https://wellness.airl.ca, the same way they're set up, and its AI key was moved off the public page onto the server. That fix is on its own branch on GitHub, waiting for a pull request.
 - **Every change pushed and deployed.** All of today's PLAR work is on GitHub and live, with the docs and this record kept up to date throughout.
 
 ## Still to do
