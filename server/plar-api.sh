@@ -22,11 +22,13 @@
 set -euo pipefail
 . "$(dirname "$0")/common.sh"
 : "${PLAR_API_DOMAIN:=plar-api.airl.ca}"
+# The database container migrate, seed, test and psql talk to (a throwaway copy while building: PLAR_DB=plar-dev-db).
+: "${PLAR_DB:=plar-api-db}"
 REPO="$(cd "$HERE/.." && pwd)"
 DIR=/opt/projects/plar-api
 ssh "${SSH_OPTS[@]}" "$TARGET" true 2>/dev/null || { key_help; exit 1; }
 run() { ssh "${SSH_OPTS[@]}" "$TARGET" "$@"; }
-psql_remote() { run "docker exec -i plar-api-db psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q $*"; }
+psql_remote() { run "docker exec -i $PLAR_DB psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q $*"; }
 
 case "${1:-}" in
   deploy)
@@ -145,28 +147,32 @@ case "${1:-}" in
     ;;
   migrate)
     psql_remote "-c \"create schema if not exists supabase_migrations; create table if not exists supabase_migrations.schema_migrations (version text primary key, name text, applied_at timestamptz not null default now());\""
-    applied=$(run "docker exec plar-api-db psql -U postgres -d postgres -tAc 'select version from supabase_migrations.schema_migrations'")
+    applied=$(run "docker exec $PLAR_DB psql -U postgres -d postgres -tAc 'select version from supabase_migrations.schema_migrations'")
     for f in "$REPO"/supabase/migrations/*.sql; do
       base=$(basename "$f" .sql); version=${base%%_*}; name=${base#*_}
       if grep -qx "$version" <<<"$applied"; then echo "   = $base"; continue; fi
       { echo "begin;"; cat "$f"; echo; echo "insert into supabase_migrations.schema_migrations (version, name) values ('$version', '$name');"; echo "commit;"; } \
-        | run "docker exec -i plar-api-db psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q"
+        | run "docker exec -i $PLAR_DB psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q"
       echo "   + $base"
     done
     ;;
+  psql)
+    # Run SQL from stdin, in one transaction.
+    run "docker exec -i $PLAR_DB psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q -1 -t -A"
+    ;;
   seed)
-    run "docker exec -i plar-api-db psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q -1" < "$REPO/supabase/seed.sql"
+    run "docker exec -i $PLAR_DB psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q -1" < "$REPO/supabase/seed.sql"
     echo "✓ demo data loaded"
     ;;
   test)
     psql_remote "-c 'create extension if not exists pgtap with schema extensions'"
     for f in "$REPO"/supabase/tests/database/*.sql; do
       echo "── $(basename "$f")"
-      run "docker exec -i plar-api-db psql -U postgres -d postgres -X -q -t -A" < "$f" | grep -E '^(ok|not ok|# )' || true
+      run "docker exec -i $PLAR_DB psql -U postgres -d postgres -X -q -t -A" < "$f" | grep -E '^(ok|not ok|# )' || true
     done
     ;;
   status)
-    run "docker ps --filter name=plar-api --format '  {{.Names}}  {{.Status}}'; docker exec plar-api-db psql -U postgres -d postgres -tAc 'select version, name from supabase_migrations.schema_migrations order by 1' 2>/dev/null || true"
+    run "docker ps --filter name=plar-api --format '  {{.Names}}  {{.Status}}'; docker exec $PLAR_DB psql -U postgres -d postgres -tAc 'select version, name from supabase_migrations.schema_migrations order by 1' 2>/dev/null || true"
     ;;
   *)
     sed -n '2,23p' "$0"; exit 1 ;;

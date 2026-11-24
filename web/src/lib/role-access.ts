@@ -31,6 +31,7 @@ export const roleProfiles: RoleProfile[] = [
       "Their own case only",
       "Their portfolio, feedback, deadlines and next steps",
       "Their report and result, once the decision is released",
+      "Never: feedback in progress, ratings, assessors' notes or staff activity",
     ],
   },
   {
@@ -50,6 +51,9 @@ export const roleProfiles: RoleProfile[] = [
       "The students in their own caseload",
       "Portfolios, feedback, tasks and journey for those students",
       "Interview scheduling for their students",
+      "New requests nobody has taken yet",
+      "The report once the chair submits it, and the award once it's released",
+      "AI help: credit room, recommendation, feedback first pass, final checklist",
     ],
     note: "There is no separate booking coordinator: advisors book interviews.",
   },
@@ -69,6 +73,7 @@ export const roleProfiles: RoleProfile[] = [
       "Only the portfolios they are assigned to, with the student's program plan",
       "Their own ratings first. The other assessor's ratings appear only after both have submitted",
       "The report for their cases",
+      "AI help: evidence map, interview questions, report draft. No AI ratings unless an admin switches them on",
     ],
   },
   {
@@ -82,7 +87,7 @@ export const roleProfiles: RoleProfile[] = [
       "Reviews the assessors' reports and sends them back if something needs clarifying",
       "Sends results to the student, in some versions of the process",
     ],
-    access: ["Every case", "Approvals, assessor assignment and report review", "Statistics"],
+    access: ["Every case and portfolio", "Approvals, assessor assignment and report review", "Ratings once both assessors have submitted", "Team workload and insights", "AI help: approval brief, report check, decision brief"],
   },
   {
     slug: "director",
@@ -94,7 +99,7 @@ export const roleProfiles: RoleProfile[] = [
       "Handles integrity concerns and appeals",
       "Helps train new assessors",
     ],
-    access: ["Every case", "The final decision and its release", "Appeals, including the assessors' notes"],
+    access: ["Every case and portfolio", "The final decision and its release", "Concerns and appeals, including the assessors' notes", "Insights", "AI help: approval brief, report check, decision brief"],
   },
   {
     slug: "admin",
@@ -102,10 +107,10 @@ export const roleProfiles: RoleProfile[] = [
     purpose: "Keeps the platform running: who can sign in, what role they have, and the settings.",
     does: [
       "Adds people and gives or removes their roles",
-      "Collects statistics and exports",
-      "Looks after templates and settings",
+      "Chooses the AI model and which AI buttons are on",
+      "Sets which role holds each office step",
     ],
-    access: ["Every case and every person", "The only role that can give or remove roles", "Platform settings"],
+    access: ["Every person and account", "Where each case is, but not what's in it", "AI and workflow settings, and AI activity without its content", "The only role that can give or remove roles"],
   },
 ];
 
@@ -121,6 +126,7 @@ export const capabilityGroups: { title: string; rows: Capability[] }[] = [
   {
     title: "Building the portfolio",
     rows: [
+      cap("Check credit room and recommend whether to go ahead", { advisor: "yes", student: "part" }),
       cap("Submit the portfolio and see feedback", { student: "yes", advisor: "part" }),
       cap("Manage a caseload: deadlines, reminders, extensions", { advisor: "yes" }),
       cap("Give feedback on portfolio sections", { advisor: "yes" }),
@@ -149,8 +155,10 @@ export const capabilityGroups: { title: string; rows: Capability[] }[] = [
   {
     title: "Running the platform",
     rows: [
-      cap("See every case", { manager: "yes", director: "yes", admin: "yes" }),
-      cap("Statistics and exports", { manager: "part", director: "part", admin: "yes" }),
+      cap("See every case and portfolio", { manager: "yes", director: "yes" }),
+      cap("See where each case is", { manager: "yes", director: "yes", admin: "yes" }),
+      cap("Insights", { manager: "yes", director: "yes" }),
+      cap("Choose the AI model and features", { admin: "yes" }),
       cap("Give or remove roles", { admin: "yes" }),
     ],
   },

@@ -1,9 +1,12 @@
+import Link from "next/link";
 import { Check, ChevronRight } from "lucide-react";
 import { AiBadge, Badge } from "@/components/ui/badge";
 import { CalendarFilled, CheckCircleFilled, ClockFilled, InboxFilled } from "@/components/ui/filled-icons";
 import { toggleTask } from "@/app/workspace/actions";
+import { Bars } from "@/components/flow/charts";
+import { StageTrack } from "@/components/flow/ui";
 import { cn } from "@/lib/cn";
-import { dueLabel, formatDate, formatSlot, initials, stageMeta, stageOrder, taskMeta, timeAgo } from "@/lib/format";
+import { dueLabel, formatDate, formatSlot, initials, stageMeta, taskMeta, timeAgo } from "@/lib/format";
 import type { CaseItem, EventItem, Overview, Stat, StudentCase, TaskItem } from "@/lib/workspace-data";
 
 // Workspace overview building blocks. Server components: task completion posts a Server Action.
@@ -32,6 +35,7 @@ const statusIcon: Partial<Record<TaskItem["status"], React.ReactNode>> = {
 
 export function TaskList({ title, tasks }: { title: string; tasks: TaskItem[] }) {
   const open = tasks.filter((t) => t.status !== "done").length;
+  const shown = [...tasks.filter((t) => t.status !== "done"), ...tasks.filter((t) => t.status === "done").slice(-3)];
   return (
     <section aria-labelledby="tasks-heading" className="card overflow-hidden">
       <div className="flex items-center justify-between gap-3 border-b border-separator px-6 py-4">
@@ -40,7 +44,7 @@ export function TaskList({ title, tasks }: { title: string; tasks: TaskItem[] })
       </div>
       {tasks.length ? (
         <ul>
-          {tasks.map((task) => {
+          {shown.map((task) => {
             const done = task.status === "done";
             const due = dueLabel(task.dueOn);
             return (
@@ -60,7 +64,7 @@ export function TaskList({ title, tasks }: { title: string; tasks: TaskItem[] })
                   </button>
                 </form>
                 <div className="min-w-0 flex-1">
-                  <p className={cn("truncate text-[15px] font-medium", done && "text-label-2 line-through decoration-label-3")}>{task.title}</p>
+                  <p className={cn("text-[15px] font-medium leading-[20px]", done && "text-label-2 line-through decoration-label-3")}>{task.href ? <Link href={task.href} className="hover:underline">{task.title}</Link> : task.title}</p>
                   <p className="mt-0.5 truncate text-[13px] text-label-2">
                     {[task.detail, task.reference, done ? null : due].filter(Boolean).join(" · ")}
                   </p>
@@ -110,7 +114,7 @@ export function ActivityFeed({ events, title = "Recent activity" }: { events: Ev
   );
 }
 
-export function CaseTable({ title, cases, showAdvisor }: { title: string; cases: CaseItem[]; showAdvisor?: boolean }) {
+export function CaseTable({ title, cases, showAdvisor, base }: { title: string; cases: CaseItem[]; showAdvisor?: boolean; base: string }) {
   const showRole = cases.some((c) => c.assessorRole);
   return (
     <section aria-labelledby="cases-heading" className="card overflow-hidden">
@@ -138,7 +142,7 @@ export function CaseTable({ title, cases, showAdvisor }: { title: string; cases:
                   <div className="flex items-center gap-3">
                     <span className="flex size-8 items-center justify-center rounded-full bg-accent-soft text-[11px] font-semibold text-accent-ink">{initials(c.student)}</span>
                     <div>
-                      <p className="font-[550]">{c.student}</p>
+                      <Link href={`${base}/cases/${c.reference}`} className="font-[550] hover:underline">{c.student}</Link>
                       <p className="font-mono text-[11.5px] text-label-2">{c.reference}</p>
                     </div>
                   </div>
@@ -152,7 +156,7 @@ export function CaseTable({ title, cases, showAdvisor }: { title: string; cases:
                 <td className="px-3 whitespace-nowrap text-label-2 tabular-nums">
                   {showRole ? (c.interviewAt ? formatSlot(c.interviewAt) : "—") : formatDate(c.dueOn)}
                 </td>
-                <td className="px-3 text-right"><ChevronRight aria-hidden className="inline size-4 text-label-3" /></td>
+                <td className="px-3 text-right"><Link href={`${base}/cases/${c.reference}`} aria-label={`Open ${c.student}`}><ChevronRight aria-hidden className="inline size-4 text-label-3" /></Link></td>
               </tr>
             ))}
           </tbody>
@@ -162,11 +166,7 @@ export function CaseTable({ title, cases, showAdvisor }: { title: string; cases:
   );
 }
 
-const journeySteps = stageOrder.filter((s) => s !== "closed");
-
 export function JourneyCard({ studentCase }: { studentCase: StudentCase }) {
-  // A closed case shows every step as done.
-  const current = studentCase.stage === "closed" ? journeySteps.length : stageOrder.indexOf(studentCase.stage);
   return (
     <section aria-labelledby="journey-heading" className="card overflow-hidden">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-separator px-6 py-5">
@@ -184,34 +184,7 @@ export function JourneyCard({ studentCase }: { studentCase: StudentCase }) {
       </div>
 
       <div className="px-6 pt-5">
-        <ol className="flex items-center" aria-label="Journey stages">
-          {journeySteps.map((step, i) => (
-            <li key={step} className="flex flex-1 items-center last:flex-none" aria-current={i === current ? "step" : undefined} title={stageMeta[step].label}>
-              <span
-                className={cn(
-                  "flex size-7 shrink-0 items-center justify-center rounded-full",
-                  i < current && "bg-accent text-on-accent",
-                  i === current && "bg-accent-subtle shadow-[inset_0_0_0_2px_var(--accent),0_0_0_4px_var(--focus-ring)]",
-                  i > current && "shadow-[inset_0_0_0_1.5px_var(--separator-strong)]",
-                )}
-              >
-                {i < current ? <Check aria-hidden className="size-3.5 [stroke-width:3]" /> : null}
-                <span className="sr-only">{stageMeta[step].label}</span>
-              </span>
-              {i < journeySteps.length - 1 ? <span aria-hidden className={cn("mx-1 h-0.5 flex-1 rounded-full", i < current ? "bg-accent" : "bg-fill-2")} /> : null}
-            </li>
-          ))}
-        </ol>
-        <p className="mt-3 text-[13px] text-label-2">
-          {current < journeySteps.length ? (
-            <>
-              Step {current + 1} of {journeySteps.length}: <span className="font-semibold text-label">{stageMeta[journeySteps[current]].label}</span>
-              {current + 1 < journeySteps.length ? ` · next: ${stageMeta[journeySteps[current + 1]].label}` : ""}
-            </>
-          ) : (
-            "Every step complete"
-          )}
-        </p>
+        <StageTrack stage={studentCase.stage} />
       </div>
 
       <div className="px-6 py-5">
@@ -245,7 +218,6 @@ export function JourneyCard({ studentCase }: { studentCase: StudentCase }) {
 }
 
 export function StagePipeline({ pipeline }: { pipeline: NonNullable<Overview["pipeline"]> }) {
-  const max = Math.max(1, ...pipeline.map((p) => p.count));
   return (
     <section aria-labelledby="pipeline-heading" className="card p-6">
       <div className="flex items-center justify-between">
@@ -255,23 +227,9 @@ export function StagePipeline({ pipeline }: { pipeline: NonNullable<Overview["pi
           Today
         </span>
       </div>
-      <ol className="mt-5 grid grid-cols-9 items-end gap-2" style={{ height: 150 }}>
-        {pipeline.map((p) => (
-          <li key={p.stage} className="flex h-full flex-col items-center justify-end gap-1.5">
-            <span className="text-[12px] font-semibold tabular-nums">{p.count}</span>
-            <span
-              className="w-full rounded-t-[6px] rounded-b-[2px] bg-linear-to-t from-accent to-tangerine-400"
-              style={{ height: `${Math.max(4, (p.count / max) * 100)}%`, opacity: p.count ? 1 : 0.25 }}
-              title={`${stageMeta[p.stage].label}: ${p.count}`}
-            />
-          </li>
-        ))}
-      </ol>
-      <ol className="mt-2 grid grid-cols-9 gap-2" aria-hidden>
-        {pipeline.map((p) => (
-          <li key={p.stage} className="truncate text-center text-[10.5px] text-label-2">{stageMeta[p.stage].label}</li>
-        ))}
-      </ol>
+      <div className="mt-4">
+        <Bars head={["Stage", "Cases"]} rows={pipeline.filter((p) => p.stage !== "closed").map((p) => ({ label: stageMeta[p.stage].label, value: p.count }))} />
+      </div>
     </section>
   );
 }

@@ -8,18 +8,24 @@ const TZ = "America/Vancouver";
 export type CaseStage = Database["public"]["Enums"]["case_stage"];
 export type TaskStatus = Database["public"]["Enums"]["task_status"];
 
-export const stageOrder: CaseStage[] = ["readiness", "portfolio", "feedback", "approval", "interview", "assessment", "decision", "credit", "closed"];
+export const stageOrder: CaseStage[] = [
+  "intake", "readiness", "onboarding", "portfolio", "feedback", "approval", "assessment", "interview", "report", "review", "decision", "credit", "closed",
+];
 
 export const stageMeta: Record<CaseStage, { label: string; tone: Tone }> = {
+  intake: { label: "Credit room", tone: "neutral" },
   readiness: { label: "Readiness", tone: "neutral" },
+  onboarding: { label: "Onboarding", tone: "neutral" },
   portfolio: { label: "Portfolio", tone: "neutral" },
   feedback: { label: "Feedback", tone: "accent" },
   approval: { label: "Approval", tone: "warning" },
-  interview: { label: "Interview", tone: "info" },
   assessment: { label: "Assessment", tone: "accent" },
+  interview: { label: "Interview", tone: "info" },
+  report: { label: "Report", tone: "accent" },
+  review: { label: "Report review", tone: "warning" },
   decision: { label: "Decision", tone: "warning" },
-  credit: { label: "Credit", tone: "success" },
-  closed: { label: "Closed", tone: "success" },
+  credit: { label: "Credit entry", tone: "success" },
+  closed: { label: "Closed", tone: "neutral" },
 };
 
 export const taskMeta: Record<TaskStatus, { label: string; tone: Tone }> = {
@@ -82,4 +88,13 @@ export function initials(name: string) {
 
 export function firstName(name: string) {
   return name.split(/\s+/)[0] ?? name;
+}
+
+export function formatDateTime(iso: string | null | undefined) {
+  if (!iso) return "—";
+  return new Intl.DateTimeFormat("en-CA", { timeZone: TZ, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
+}
+
+export function plural(n: number, word: string, many = `${word}s`) {
+  return `${n} ${n === 1 ? word : many}`;
 }

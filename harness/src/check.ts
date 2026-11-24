@@ -7,7 +7,12 @@ import { assert, Report } from "./lib/report.js";
 import { resolveTarget, targetFromArgs, type Target } from "./lib/targets.js";
 
 const PERMISSION_DENIED = "42501";
-const TABLES = ["profiles", "role_assignments", "programs", "cases", "case_assessors", "case_events", "tasks", "interviews"] as const;
+const TABLES = [
+  "profiles", "role_assignments", "programs", "cases", "case_assessors", "case_events", "tasks", "interviews", "admin_events", "courses", "criteria", "case_courses",
+  "plan_courses", "questionnaire_questions", "questionnaire_responses", "documents", "document_versions", "feedback_rounds", "feedback_comments", "standard_comments",
+  "checklist_items", "messages", "extensions", "case_decisions", "assessor_profiles", "rating_sheets", "ratings", "interview_questions", "interview_notes", "final_ratings",
+  "case_awards", "reports", "concerns", "ai_settings", "ai_runs", "workflow_settings",
+] as const;
 
 function client(target: Target): SupabaseClient {
   return createClient(target.url, target.publishableKey, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -99,7 +104,7 @@ async function main() {
   await report.check("admin sees every profile", async () => {
     const admin = await signIn(target, demoUsers.admin.email);
     const n = await count(admin.c, "profiles");
-    assert(n === TOTAL_PROFILES, `sees ${n}, expected ${TOTAL_PROFILES}`);
+    assert(n >= TOTAL_PROFILES, `sees ${n}, expected at least ${TOTAL_PROFILES}`);
   });
 
   // People management end to end, through the real auth service. Uses a throwaway synthetic person

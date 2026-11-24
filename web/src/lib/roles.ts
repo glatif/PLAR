@@ -19,11 +19,13 @@ import {
   MessageSquare,
   ShieldCheck,
   SlidersVertical,
+  Sparkles,
   Users,
   Video,
 } from "lucide-react";
 import {
   type FilledIcon,
+  AiSparkle,
   BookFilled,
   CalendarFilled,
   ChartFilled,
@@ -47,7 +49,7 @@ import {
 export type RoleSlug = "student" | "advisor" | "assessor" | "manager" | "director" | "admin";
 
 /** Navigation shows the outline icon at rest and swaps to the filled one when the item is selected. */
-export type NavItem = { label: string; href?: string; milestone?: string; icon: LucideIcon; iconSelected: FilledIcon };
+export type NavItem = { label: string; href: string; icon: LucideIcon; iconSelected: FilledIcon };
 
 export type RoleConfig = {
   slug: RoleSlug;
@@ -59,9 +61,8 @@ export type RoleConfig = {
 };
 
 const overview = (slug: RoleSlug): NavItem => ({ label: "Overview", href: `/workspace/${slug}`, icon: House, iconSelected: HomeFilled });
-const allCases: NavItem = { label: "All cases", milestone: "M1", icon: Folder, iconSelected: FolderFilled };
+const item = (slug: RoleSlug, section: string, label: string, icon: LucideIcon, iconSelected: FilledIcon): NavItem => ({ label, href: `/workspace/${slug}/${section}`, icon, iconSelected });
 const identityChecks: NavItem = { label: "Identity checks", href: "/testing", icon: ShieldCheck, iconSelected: ShieldCheckFilled };
-const insights: NavItem = { label: "Insights", milestone: "M5", icon: ChartColumn, iconSelected: ChartFilled };
 
 export const roleConfigs: Record<RoleSlug, RoleConfig> = {
   student: {
@@ -71,10 +72,12 @@ export const roleConfigs: Record<RoleSlug, RoleConfig> = {
     tile: "#F5761A",
     nav: [
       overview("student"),
-      { label: "My portfolio", milestone: "M4", icon: Folder, iconSelected: FolderFilled },
-      { label: "Feedback", milestone: "M4", icon: MessageSquare, iconSelected: MessageFilled },
-      { label: "Interview", milestone: "M3", icon: Video, iconSelected: VideoFilled },
-      { label: "Messages", milestone: "M1", icon: Inbox, iconSelected: InboxFilled },
+      item("student", "readiness", "Getting ready", ClipboardCheck, ClipboardCheckFilled),
+      item("student", "portfolio", "My portfolio", Folder, FolderFilled),
+      item("student", "feedback", "Feedback", MessageSquare, MessageFilled),
+      item("student", "interview", "Interview", Video, VideoFilled),
+      item("student", "messages", "Messages", Inbox, InboxFilled),
+      item("student", "result", "Result", CircleCheck, CheckCircleFilled),
     ],
   },
   advisor: {
@@ -84,10 +87,10 @@ export const roleConfigs: Record<RoleSlug, RoleConfig> = {
     tile: "#5E5CE6",
     nav: [
       overview("advisor"),
-      { label: "Caseload", milestone: "M1", icon: Users, iconSelected: UsersFilled },
-      { label: "Reviews", milestone: "M4", icon: FileText, iconSelected: FileFilled },
-      { label: "Comment library", milestone: "M4", icon: BookOpen, iconSelected: BookFilled },
-      { label: "Interview bookings", milestone: "M3", icon: Calendar, iconSelected: CalendarFilled },
+      item("advisor", "cases", "Caseload", Users, UsersFilled),
+      item("advisor", "bookings", "Interview bookings", Calendar, CalendarFilled),
+      item("advisor", "library", "Comment library", BookOpen, BookFilled),
+      identityChecks,
     ],
   },
   assessor: {
@@ -97,10 +100,9 @@ export const roleConfigs: Record<RoleSlug, RoleConfig> = {
     tile: "#0F8C82",
     nav: [
       overview("assessor"),
-      { label: "Assignments", milestone: "M2", icon: Folder, iconSelected: FolderFilled },
-      { label: "Rubric worksheets", milestone: "M2", icon: ClipboardCheck, iconSelected: ClipboardCheckFilled },
-      { label: "Interviews", milestone: "M3", icon: Video, iconSelected: VideoFilled },
-      { label: "Reports", milestone: "M2", icon: FileText, iconSelected: FileFilled },
+      item("assessor", "cases", "Assignments", Folder, FolderFilled),
+      item("assessor", "interviews", "Interviews", Video, VideoFilled),
+      item("assessor", "reports", "Reports", FileText, FileFilled),
     ],
   },
   manager: {
@@ -110,12 +112,14 @@ export const roleConfigs: Record<RoleSlug, RoleConfig> = {
     tile: "#2F7FC1",
     nav: [
       overview("manager"),
-      { label: "Approvals", milestone: "M2", icon: CircleCheck, iconSelected: CheckCircleFilled },
-      { label: "Assign assessors", milestone: "M2", icon: Users, iconSelected: UsersFilled },
-      { label: "Reports to review", milestone: "M2", icon: FileText, iconSelected: FileFilled },
-      allCases,
+      item("manager", "approvals", "Approvals", CircleCheck, CheckCircleFilled),
+      item("manager", "assign", "Assign assessors", Users, UsersFilled),
+      item("manager", "reports", "Reports to review", FileText, FileFilled),
+      item("manager", "cases", "All cases", Folder, FolderFilled),
+      item("manager", "workload", "Team workload", ClipboardCheck, ClipboardCheckFilled),
+      item("manager", "concerns", "Concerns", MessageSquare, MessageFilled),
+      item("manager", "insights", "Insights", ChartColumn, ChartFilled),
       identityChecks,
-      insights,
     ],
   },
   director: {
@@ -125,11 +129,14 @@ export const roleConfigs: Record<RoleSlug, RoleConfig> = {
     tile: "#9A3F7A",
     nav: [
       overview("director"),
-      { label: "Credit decisions", milestone: "M2", icon: CircleCheck, iconSelected: CheckCircleFilled },
-      { label: "Appeals", milestone: "M5", icon: MessageSquare, iconSelected: MessageFilled },
-      allCases,
+      item("director", "decisions", "Credit decisions", CircleCheck, CheckCircleFilled),
+      item("director", "concerns", "Concerns and appeals", MessageSquare, MessageFilled),
+      item("director", "approvals", "Approvals", ClipboardCheck, ClipboardCheckFilled),
+      item("director", "reports", "Reports", FileText, FileFilled),
+      item("director", "cases", "All cases", Folder, FolderFilled),
+      item("director", "workload", "Team workload", Users, UsersFilled),
+      item("director", "insights", "Insights", ChartColumn, ChartFilled),
       identityChecks,
-      insights,
     ],
   },
   admin: {
@@ -139,14 +146,15 @@ export const roleConfigs: Record<RoleSlug, RoleConfig> = {
     tile: "#48484A",
     nav: [
       overview("admin"),
-      { label: "Roles & access", href: "/workspace/admin/roles", icon: KeyRound, iconSelected: KeyFilled },
-      { label: "People", href: "/workspace/admin/people", icon: Users, iconSelected: UsersFilled },
-      { label: "Microsoft sign-in", href: "/workspace/admin/microsoft", icon: LockKeyhole, iconSelected: LockFilled },
-      allCases,
+      item("admin", "people", "People", Users, UsersFilled),
+      item("admin", "roles", "Roles & access", KeyRound, KeyFilled),
+      item("admin", "cases", "Case status", Folder, FolderFilled),
+      item("admin", "ai", "AI settings", Sparkles, AiSparkle),
+      item("admin", "ai-activity", "AI activity", ChartColumn, ChartFilled),
+      item("admin", "workflow", "Workflow", SlidersVertical, SlidersFilled),
+      item("admin", "microsoft", "Microsoft sign-in", LockKeyhole, LockFilled),
       { label: "Test identity check", href: "/verify", icon: ScanFace, iconSelected: IdCardFilled },
       identityChecks,
-      insights,
-      { label: "Settings", milestone: "M1", icon: SlidersVertical, iconSelected: SlidersFilled },
     ],
   },
 };

@@ -12,7 +12,7 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   allowedDevOrigins: lanAddresses,
   // Heavy native/WASM libraries used by identity verification: load them from node_modules at runtime.
-  serverExternalPackages: ["@techstark/opencv-js", "sharp"],
+  serverExternalPackages: ["@techstark/opencv-js", "sharp", "mammoth", "unpdf"],
   partialPrefetching: true,
   turbopack: {
     rules: {

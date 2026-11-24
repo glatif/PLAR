@@ -38,7 +38,7 @@ select is(pg_temp.cases_seen_by('11111111-1111-4111-8111-000000000002'), 1, 'the
 select is(pg_temp.cases_seen_by('11111111-1111-4111-8111-000000000003'), 0, 'an assessor does not see a case they are not assigned to');
 select is(pg_temp.cases_seen_by('11111111-1111-4111-8111-000000000004'), 1, 'the manager sees every case');
 select is(pg_temp.cases_seen_by('11111111-1111-4111-8111-000000000005'), 1, 'the director sees every case');
-select is(pg_temp.cases_seen_by('11111111-1111-4111-8111-000000000006'), 1, 'the admin sees every case');
+select is(pg_temp.cases_seen_by('11111111-1111-4111-8111-000000000006'), 0, 'the admin sees no case content (since 2026-11-24: accounts and settings only)');
 
 select set_config('request.jwt.claims', '{"sub":"11111111-1111-4111-8111-000000000004","role":"authenticated"}', true);
 select throws_ok(

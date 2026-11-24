@@ -9,7 +9,7 @@ import type { RoleSlug } from "@/lib/roles";
 // decides what comes back: these functions only shape it for display.
 
 export type Stat = { label: string; value: string; unit?: string; hint: string };
-export type TaskItem = { id: string; title: string; detail: string | null; status: TaskStatus; dueOn: string | null; ai: boolean; reference: string | null };
+export type TaskItem = { id: string; title: string; detail: string | null; status: TaskStatus; dueOn: string | null; ai: boolean; reference: string | null; href: string | null };
 export type CaseItem = {
   id: string;
   reference: string;
@@ -49,7 +49,7 @@ type Client = Awaited<ReturnType<typeof createClient>>;
 type One<T> = T | T[] | null;
 const one = <T,>(value: One<T>): T | null => (Array.isArray(value) ? (value[0] ?? null) : value);
 
-const OPEN: CaseStage[] = ["readiness", "portfolio", "feedback", "approval", "interview", "assessment", "decision"];
+const OPEN: CaseStage[] = stageOrder.filter((s) => s !== "closed");
 const CASE_FIELDS =
   "id, reference, stage, due_on, started_on, program:programs(code), student:profiles!cases_student_id_fkey(full_name), advisor:profiles!cases_advisor_id_fkey(full_name)";
 
@@ -78,14 +78,27 @@ function toCase(row: CaseRow): CaseItem {
 
 const byStage = (a: CaseItem, b: CaseItem) => stageOrder.indexOf(b.stage) - stageOrder.indexOf(a.stage) || a.reference.localeCompare(b.reference);
 
-async function myTasks(supabase: Client, viewer: Viewer): Promise<TaskItem[]> {
+// Where a task leads: the page for students, the tab of the case for staff.
+const studentPage: Record<string, string> = { questionnaire: "readiness", choose: "readiness", statement: "readiness", build: "portfolio", revise: "feedback", attend: "interview", result: "result" };
+const staffTab: Record<string, string> = {
+  credit_room: "plan", recommend: "readiness", onboarding: "overview", feedback: "feedback", extension: "overview", book: "interview", identity: "interview", log: "result", credit: "result",
+  rate: "worksheet", prepare: "prepare", interview: "interview", report: "consensus", chair: "report", approve: "approval", assign: "approval", review_report: "report", decide: "decision", release: "decision", concern: "overview",
+};
+export function taskHref(slug: RoleSlug, kind: string, reference: string | null) {
+  if (slug === "student") return studentPage[kind] ? `/workspace/student/${studentPage[kind]}` : null;
+  if (slug === "admin" || !reference) return null;
+  if (kind === "concern") return `/workspace/${slug}/concerns`;
+  return `/workspace/${slug}/cases/${reference}?tab=${staffTab[kind] ?? "overview"}`;
+}
+
+async function myTasks(supabase: Client, viewer: Viewer, slug: RoleSlug): Promise<TaskItem[]> {
   const { data } = await supabase
     .from("tasks")
-    .select("id, title, detail, status, due_on, ai_assisted, case:cases(reference)")
+    .select("id, kind, title, detail, status, due_on, ai_assisted, case:cases(reference)")
     .eq("assignee_id", viewer.id)
     .order("due_on", { ascending: true, nullsFirst: false });
   return (data ?? [])
-    .map((t) => ({ id: t.id, title: t.title, detail: t.detail, status: t.status, dueOn: t.due_on, ai: t.ai_assisted, reference: one(t.case)?.reference ?? null }))
+    .map((t) => ({ id: t.id, title: t.title, detail: t.detail, status: t.status, dueOn: t.due_on, ai: t.ai_assisted, reference: one(t.case)?.reference ?? null, href: taskHref(slug, t.kind, one(t.case)?.reference ?? null) }))
     .sort((a, b) => Number(a.status === "done") - Number(b.status === "done"));
 }
 
@@ -118,8 +131,10 @@ async function student(supabase: Client, viewer: Viewer): Promise<Overview> {
       .from("cases")
       .select("id, reference, stage, due_on, sections_done, sections_total, evidence_count, credit_level, program:programs(name), advisor:profiles!cases_advisor_id_fkey(full_name)")
       .eq("student_id", viewer.id)
+      .order("created_at", { ascending: false })
+      .limit(1)
       .maybeSingle(),
-    myTasks(supabase, viewer),
+    myTasks(supabase, viewer, "student"),
   ]);
 
   if (!row) return { stats: [], tasks, cases: [], casesTitle: "", activity: [] };
@@ -162,21 +177,21 @@ async function advisor(supabase: Client, viewer: Viewer): Promise<Overview> {
   const today = todayISO();
   const [{ data: rows }, tasks, activity] = await Promise.all([
     supabase.from("cases").select(CASE_FIELDS).eq("advisor_id", viewer.id),
-    myTasks(supabase, viewer),
+    myTasks(supabase, viewer, "advisor"),
     recentActivity(supabase),
   ]);
   const cases = ((rows ?? []) as CaseRow[]).map(toCase);
   const open = cases.filter((c) => OPEN.includes(c.stage));
   const recent = ((rows ?? []) as CaseRow[]).filter((r) => daysBetween(r.started_on, today) <= 30).length;
   const toReview = tasks.filter((t) => t.status === "review" || t.status === "ready");
-  const approval = cases.filter((c) => c.stage === "approval").length;
+  const { data: free } = await supabase.from("cases").select("id").is("advisor_id", null).neq("stage", "closed");
   const soonest = toReview.map((t) => t.dueOn).filter(Boolean).sort()[0];
 
   return {
     stats: [
       { label: "Active students", value: String(open.length), hint: `${recent} started in the last 30 days` },
-      { label: "Awaiting your review", value: String(toReview.length), hint: soonest ? `Next due ${new Date(`${soonest}T12:00:00Z`).toLocaleDateString("en-CA", { day: "numeric", month: "short", timeZone: "UTC" })}` : "Nothing due" },
-      { label: "Ready for approval", value: String(approval), hint: approval ? "Sent to the manager" : "None waiting" },
+      { label: "Waiting on you", value: String(toReview.length), hint: soonest ? `Next due ${new Date(`${soonest}T12:00:00Z`).toLocaleDateString("en-CA", { day: "numeric", month: "short", timeZone: "UTC" })}` : "Nothing due" },
+      { label: "Waiting for an advisor", value: String(free?.length ?? 0), hint: free?.length ? "Take them from your caseload page" : "Everyone has an advisor" },
     ],
     tasks,
     cases: open.sort(byStage),
@@ -191,7 +206,7 @@ async function assessor(supabase: Client, viewer: Viewer): Promise<Overview> {
   const [{ data: rows }, { data: interviews }, tasks, activity] = await Promise.all([
     supabase.from("case_assessors").select(`role, case:cases(${CASE_FIELDS})`).eq("assessor_id", viewer.id),
     supabase.from("interviews").select("case_id, scheduled_at").gte("scheduled_at", now.toISOString()).order("scheduled_at"),
-    myTasks(supabase, viewer),
+    myTasks(supabase, viewer, "assessor"),
     recentActivity(supabase),
   ]);
 
@@ -205,16 +220,16 @@ async function assessor(supabase: Client, viewer: Viewer): Promise<Overview> {
     })
     .filter((c): c is CaseItem => c !== null);
 
-  const active = cases.filter((c) => ["interview", "assessment", "decision"].includes(c.stage));
+  const active = cases.filter((c) => ["assessment", "interview", "report"].includes(c.stage));
   const chair = active.filter((c) => c.assessorRole === "chair").length;
   const thisWeek = cases.filter((c) => c.interviewAt && new Date(c.interviewAt) <= weekAhead).sort((a, b) => a.interviewAt!.localeCompare(b.interviewAt!));
-  const reports = tasks.filter((t) => t.status === "review" && t.title.toLowerCase().includes("report"));
+  const reports = tasks.filter((t) => t.status !== "done" && t.title.toLowerCase().includes("report"));
 
   return {
     stats: [
       { label: "Active assessments", value: String(active.length), hint: `${chair} as chair, ${active.length - chair} as writer` },
       { label: "Interviews this week", value: String(thisWeek.length), hint: thisWeek.length ? thisWeek.map((c) => formatSlot(c.interviewAt!)).join(" · ") : "None scheduled" },
-      { label: "Reports to finalise", value: String(reports.length), hint: reports.length ? "Chair review requested" : "Nothing waiting" },
+      { label: "Reports to finish", value: String(reports.length), hint: reports.length ? "Agree, write or review" : "Nothing waiting" },
     ],
     tasks,
     cases: cases.filter((c) => c.stage !== "closed").sort(byStage),
@@ -223,11 +238,11 @@ async function assessor(supabase: Client, viewer: Viewer): Promise<Overview> {
   };
 }
 
-async function overseer(supabase: Client, viewer: Viewer): Promise<Overview> {
+async function overseer(supabase: Client, viewer: Viewer, slug: RoleSlug): Promise<Overview> {
   const today = todayISO();
   const [{ data: rows }, tasks, activity] = await Promise.all([
     supabase.from("cases").select(CASE_FIELDS),
-    myTasks(supabase, viewer),
+    myTasks(supabase, viewer, slug),
     recentActivity(supabase),
   ]);
   const all = (rows ?? []) as CaseRow[];
@@ -235,13 +250,14 @@ async function overseer(supabase: Client, viewer: Viewer): Promise<Overview> {
   const advisors = new Set(open.map((r) => one(r.advisor)?.full_name).filter(Boolean)).size;
   const approval = all.filter((r) => r.stage === "approval").length;
   const decision = all.filter((r) => r.stage === "decision").length;
+  const review = all.filter((r) => r.stage === "review").length;
   const ages = open.map((r) => daysBetween(r.started_on, today)).sort((a, b) => a - b);
   const median = ages.length ? ages[Math.floor(ages.length / 2)] : 0;
 
   return {
     stats: [
       { label: "Open cases", value: String(open.length), hint: `Across ${plural(advisors, "advisor")}` },
-      { label: "Awaiting approval", value: String(approval + decision), hint: `${plural(approval, "portfolio")} · ${plural(decision, "decision")}` },
+      { label: "With the office", value: String(approval + review + decision), hint: `${approval} to approve · ${review} reports · ${plural(decision, "decision")}` },
       { label: "Median time open", value: String(median), unit: "days", hint: "From start to today" },
     ],
     tasks,
@@ -252,10 +268,31 @@ async function overseer(supabase: Client, viewer: Viewer): Promise<Overview> {
   };
 }
 
+async function admin(supabase: Client): Promise<Overview> {
+  const [{ data: cases }, { data: people }, { data: runs }, { data: ai }] = await Promise.all([
+    supabase.rpc("admin_case_status"),
+    supabase.rpc("admin_list_people"),
+    supabase.rpc("admin_ai_usage"),
+    supabase.from("ai_settings").select("enabled, model").maybeSingle(),
+  ]);
+  const week = Date.now() - 7 * 86_400_000;
+  const open = (cases ?? []).filter((c) => c.stage !== "closed");
+  return {
+    stats: [
+      { label: "People", value: String(people?.length ?? 0), hint: `${(people ?? []).filter((p) => p.can_sign_in && p.active).length} can sign in` },
+      { label: "Open cases", value: String(open.length), hint: `${(cases ?? []).length - open.length} closed` },
+      { label: "AI runs this week", value: String((runs ?? []).filter((r) => Date.parse(r.created_at) > week).length), hint: ai?.enabled ? ai.model : "AI is off" },
+    ],
+    tasks: [], cases: [], casesTitle: "", activity: [],
+    pipeline: stageOrder.map((stage) => ({ stage, count: (cases ?? []).filter((c) => c.stage === stage).length })),
+  };
+}
+
 export async function loadOverview(slug: RoleSlug, viewer: Viewer): Promise<Overview> {
   const supabase = await createClient();
   if (slug === "student") return student(supabase, viewer);
   if (slug === "advisor") return advisor(supabase, viewer);
   if (slug === "assessor") return assessor(supabase, viewer);
-  return overseer(supabase, viewer);
+  if (slug === "admin") return admin(supabase);
+  return overseer(supabase, viewer, slug);
 }

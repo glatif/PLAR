@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { ArrowRight, ScanFace, ShieldCheck } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
-import { IdCardFilled, InfoFilled, KeyFilled, UsersFilled } from "@/components/ui/filled-icons";
+import { AiSparkle, IdCardFilled, InfoFilled, KeyFilled, UsersFilled } from "@/components/ui/filled-icons";
 import { labEnabled } from "@/lib/verification/storage";
 import { ActivityFeed, CaseTable, JourneyCard, StagePipeline, StatGrid, TaskList } from "@/components/app/overview";
 import { getViewer, roleLabels } from "@/lib/auth";
@@ -54,7 +54,7 @@ async function RoleOverview({ params }: { params: PageProps<"/workspace/[role]">
   const config = roleConfigs[role];
   const data = await loadOverview(role, viewer);
   const roleNames = viewer.roles.map((r) => roleLabels[r]).join(" · ");
-  const oversees = role === "manager" || role === "director" || role === "admin";
+  const oversees = role === "manager" || role === "director";
 
   return (
     <div className="space-y-8">
@@ -66,12 +66,13 @@ async function RoleOverview({ params }: { params: PageProps<"/workspace/[role]">
 
       <div role="note" className="flex items-start gap-3 rounded-md bg-accent-subtle px-4 py-3 text-[14px] leading-[20px] text-accent-ink shadow-[inset_0_0_0_1px_var(--color-tangerine-200)]">
         <InfoFilled className="mt-0.5 size-4 shrink-0 text-accent-text" />
-        <p>Demo environment. Every person and case is synthetic. Tick a task to try it: changes save to the dev database.</p>
+        <p>Demo environment. Every person and case is synthetic, and what you change is saved.</p>
       </div>
 
       {role === "admin" ? (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-2">
           <PeopleShortcut />
+          <AiShortcut />
           <RolesShortcut />
           {labEnabled() ? <VerificationShortcut /> : null}
         </div>
@@ -79,7 +80,9 @@ async function RoleOverview({ params }: { params: PageProps<"/workspace/[role]">
 
       {data.stats.length ? <StatGrid stats={data.stats} /> : null}
 
-      {data.studentCase ? (
+      {role === "student" && !data.studentCase ? (
+        <section className="card flex flex-col items-start gap-4 p-6"><div><h2 className="text-[19px] font-semibold">Start PLAR</h2><p className="mt-1 text-[15px] text-label-2">Ask for credit for what you&rsquo;ve learned outside university.</p></div><ButtonLink href="/workspace/student/readiness">Start PLAR<ArrowRight aria-hidden className="size-4" /></ButtonLink></section>
+      ) : data.studentCase ? (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
           <TaskList title="Your next steps" tasks={data.tasks} />
           <JourneyCard studentCase={data.studentCase} />
@@ -87,14 +90,35 @@ async function RoleOverview({ params }: { params: PageProps<"/workspace/[role]">
       ) : (
         <>
           {data.pipeline ? <StagePipeline pipeline={data.pipeline} /> : null}
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-            <TaskList title="Needs your attention" tasks={data.tasks} />
-            <ActivityFeed events={data.activity} />
-          </div>
-          {data.cases.length ? <CaseTable title={data.casesTitle} cases={data.cases} showAdvisor={oversees} /> : null}
+          {role !== "admin" ? (
+            <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+              <TaskList title="Needs your attention" tasks={data.tasks} />
+              <ActivityFeed events={data.activity} />
+            </div>
+          ) : null}
+          {data.cases.length ? <CaseTable title={data.casesTitle} cases={data.cases} showAdvisor={oversees} base={`/workspace/${role}`} /> : null}
         </>
       )}
     </div>
+  );
+}
+
+/** Admin only: the model behind the AI buttons, and which are on. */
+function AiShortcut() {
+  return (
+    <section aria-labelledby="ai-shortcut" className="card flex flex-col gap-4 p-5 sm:p-6">
+      <div className="flex items-start gap-4">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-ai text-white"><AiSparkle className="size-6" /></span>
+        <div className="min-w-0">
+          <h2 id="ai-shortcut" className="text-[17px] font-semibold">AI settings</h2>
+          <p className="mt-0.5 text-[14px] leading-[20px] text-label-2">Swap the model, turn AI buttons on or off, and see what was used.</p>
+        </div>
+      </div>
+      <div className="mt-auto flex flex-wrap gap-2">
+        <ButtonLink href="/workspace/admin/ai" variant="secondary" className="w-full sm:w-auto">Open AI settings<ArrowRight aria-hidden className="size-4" /></ButtonLink>
+        <ButtonLink href="/workspace/admin/ai-activity" variant="neutral" className="w-full sm:w-auto">AI activity</ButtonLink>
+      </div>
+    </section>
   );
 }
 

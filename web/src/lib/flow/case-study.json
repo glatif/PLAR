@@ -1,0 +1,247 @@
+{
+ "resume": "# Alex Morgan\nT00612345 · alex.morgan@example.test · 416-555-0142 · 28 Sample Lane, Toronto, ON M4B 1B3 · alexmorgan.example.test\n\n## Formal education: credits applied\n- **January 2025 to present, part time.** Bachelor of Computing Science, TRU Open Learning. Completed: COMP 1131, COMP 1231, MATH 1701, ENGL 1101, CMNS 1291, COMP 2131. In progress: COMP 2231, MATH 1651.\n- **September 2018 to April 2019, full time.** Business Foundations certificate, Lakeshore Sample College, Toronto. Microeconomics transferred as ECON 1901.\n\n## Informal education: credits not applied\n- **May 2019 to August 2020, self-directed, about 15 hours a week.** Taught myself HTML, CSS and JavaScript from browser documentation, open courses and by rebuilding sites I admired.\n- **January 2021 to May 2021, self-directed, about 10 hours a week.** PHP and MySQL, by building a booking site for a friend's bike shop.\n- **March 2023, two days.** Accessibility testing workshop, Toronto (no credit).\n\n## Employment\n- **October 2021 to present, full time.** Web designer, then senior web designer (since June 2024), Mapleframe Labs Inc., Toronto. A 14-person startup that builds booking and membership sites for community organisations. I design, build and maintain client sites and the company's own booking product in PHP (Laravel), MySQL, HTML, CSS and JavaScript. I review other designers' code and run our accessibility checks.\n- **September 2020 to May 2021, part time.** Freelance web designer, Toronto. Five small-business sites, hand-built in HTML, CSS and JavaScript.\n- **May 2019 to August 2020, part time.** Barista, Cornerstone Sample Café, Toronto.\n\n## Volunteer\n- **2022 to present, about 4 hours a month.** Website volunteer, Riverdale Sample Food Bank. I rebuilt the volunteer sign-up pages and keep them running.\n- **2024 to present.** Mentor at a free Saturday coding club for teenagers.\n\n## Hobbies and interests\n- Typography, cycling, and rebuilding old web pages from memory to see how layout has changed.\n",
+ "documents": [
+  {
+   "kind": "cover_letter",
+   "title": "Cover letter",
+   "content": "# Cover letter\n\nNovember 2026\n\nDear Assessors and PLAR Director,\n\nI am asking for credit for two courses in my Bachelor of Computing Science: **COMP 2681, Web Site Design and Development (3 lower-level credits)** and **COMP 3541, Web Site Design and Programming (3 upper-level credits)**.\n\nI learned web design on my own before I ever worked in it. For fifteen months I rebuilt pages until I understood why they worked, then I took on small clients, and since October 2021 I have worked full time at Mapleframe Labs, a Toronto startup that builds booking and membership sites for community organisations. I have moved from fixing style sheets to designing whole products, and from copying patterns to choosing between them and explaining why.\n\nI am not asking for credit for the years. I am asking because I can show the learning behind each outcome: how I decide, what went wrong, and what I now do differently. I plan to take every other course in the degree.\n\nThank you for your time.\n\nAlex Morgan\n"
+  },
+  {
+   "kind": "contents",
+   "title": "Table of contents",
+   "content": "# Table of contents\n1. Cover letter\n2. Resume\n3. Written responses: COMP 2681 (4 outcomes)\n4. Written responses: COMP 3541 (9 outcomes)\n5. Evidence list\n6. Evidence 1 to 18\n"
+  },
+  {
+   "kind": "demonstration",
+   "title": "Explain core web design concepts and their challenges",
+   "content": "When I started, I thought web design meant making a page look like the picture. The first site I was paid for taught me otherwise. The owner of a bike shop opened it on an old phone in bright sun, could not read the grey text and could not press the button. The design was exactly what I had drawn, and it failed.\n\nFrom that I learned to treat a page as something that has to survive conditions I do not control: screen size, connection, eyesight, language and patience. I now start from content and order, not from a picture. I check that the page makes sense with no style sheet at all, then add layout, then decoration. I learned that the hard part is trade-offs. A large photo sets a mood but slows the first view on a phone. A menu hidden behind an icon saves space but people with tremors miss it.\n\nAt Mapleframe I turned this into a short design check we use before any build: who is in a hurry here, what is the one thing they came for, and what happens if an image or script does not load (Evidence 1 and 2). When a client asked for text over a moving video, I showed them contrast measurements and two alternatives instead of arguing about taste, and they chose the still image. The principle I took from that is that most design disagreements are really about different users, so I bring the users into the room.",
+   "code": "2681-1"
+  },
+  {
+   "kind": "demonstration",
+   "title": "Build and maintain static web pages",
+   "content": "I have built more than thirty static pages that are still online, so most of what I learned is about keeping pages alive, not only making them.\n\nMy early pages used one long style sheet, and changing a colour meant searching for forty values. After breaking a client's footer twice I learned to name things by purpose, keep spacing and colour as variables, and separate layout from decoration. I use semantic elements because a heading that is a real heading works for search, for screen readers and for me six months later. I learned grid and flexible boxes by rebuilding the same page with each and noting where each became awkward: grid when I need rows and columns to agree, flexible boxes when items decide their own size.\n\nThe food bank sign-up page (Evidence 3) is the example I am proudest of. It is plain HTML and CSS, loads in under a second on a slow phone, and has been edited by four volunteers who do not code, because I wrote short comments where the content goes. Maintaining it taught me that a static page is finished when someone else can change it safely. I keep the source in version control with small, described changes, and check pages with a validator and a keyboard before publishing (Evidence 4).",
+   "code": "2681-2"
+  },
+  {
+   "kind": "demonstration",
+   "title": "Build and maintain dynamic web pages",
+   "content": "My first scripts worked by accident. I changed the page directly from every button, so two buttons could disagree about what was on screen. A booking form I built in 2021 let someone choose a date that had just been taken, because the calendar and the summary each kept their own copy of the truth.\n\nFixing it taught me to keep one source of information and redraw from it, to listen for events on a parent element, and to treat every input as possibly wrong. I learned to make the page usable first without script and then better with it: the form posts normally, and JavaScript adds instant checks and a running total. For the membership calculator (Evidence 5) I used arrays of plan objects and one function that turns the current choice into the page, so adding a plan is one new line.\n\nI also learned to think about people using assistive technology. When a section updates, I move focus or announce the change, because a silent change does not exist for someone who cannot see it. In code review I now ask two questions: what happens if this runs twice, and what does the person hear? (Evidence 6)",
+   "code": "2681-3"
+  },
+  {
+   "kind": "demonstration",
+   "title": "Complete a web project",
+   "content": "The project I would use is the rebuild of the Riverdale Sample Food Bank's volunteer pages, which I planned, designed, built and handed over between January and April 2022 (Evidence 3 and 7).\n\nI began by sitting with two coordinators for an afternoon. They wanted a new look, but watching them work showed the real problem was that volunteers phoned to ask which shift was full. I wrote a one-page brief, sketched three layouts, and tested the sketches with five volunteers on paper. Two of the three failed in the same place, so I learned it was the wording, not the layout.\n\nI built it in short steps and published each one, kept a list of known problems, and tested on borrowed phones. I underestimated content: the text arrived three weeks late and was twice as long. I now ask for real content before I design. At handover I wrote a two-page guide and watched a coordinator follow it without help, then fixed the three places where she stopped. Phone calls about shifts dropped, by their count, from about twenty a week to four. If I did it again I would agree on how we would measure success before starting.",
+   "code": "2681-4"
+  },
+  {
+   "kind": "demonstration",
+   "title": "Understand the main areas and challenges of web programming",
+   "content": "A web application is a conversation between machines that do not trust each other, over a connection that may drop at any moment. I did not see it that way until our booking product charged a member twice in 2023. The browser sent the request, the connection dropped after the server had finished, and the browser tried again.\n\nWorking through that failure gave me a map of the main areas: the client that shows and collects, the server that decides, the database that remembers, and the protocol between them that forgets everything after each request. The hard problems live on the borders. State has to be rebuilt each time with a session. Input has to be checked again on the server even when the page has checked it. Two people can act at once. Anything sent can be read, changed or repeated.\n\nThe fix was a one-time key with each payment request, checked inside a database transaction (Evidence 8). The principle I carry is to ask, at each border, what if this is late, missing, repeated or hostile? I use those four words when planning features, and I taught them to the two junior designers I mentor.",
+   "code": "3541-1"
+  },
+  {
+   "kind": "demonstration",
+   "title": "Tell web technologies apart",
+   "content": "I have used several tools. HTML gives structure, CSS gives style and JavaScript gives behaviour. PHP runs on the server and JavaScript usually runs in the browser. MySQL stores data. At work we use Laravel, which is a framework for PHP, and I have also tried other frameworks for small things.\n\nI choose based on the project.",
+   "code": "3541-2"
+  },
+  {
+   "kind": "demonstration",
+   "title": "Use advanced HTML5, CSS3 and JavaScript",
+   "content": "I reach for advanced features when they remove work or exclude fewer people, and I have learned to check both claims.\n\nIn our booking calendar (Evidence 9) I use CSS grid areas that rearrange for narrow screens without changing the order a screen reader follows, container queries so the same card works in a sidebar and a full page, and custom properties for each client's theme. In HTML I use the dialog element and native form validation, because they come with keyboard behaviour I used to write badly by hand. In JavaScript I use modules, async functions, and an observer to load images only when needed.\n\nI learned restraint the hard way. In 2022 I animated the calendar with script, and it stuttered on older phones. Measuring showed layout was being recalculated on every frame. Moving to transforms, and turning the motion off for people who ask for less, fixed it. Since then I set a budget before adding anything: first view under two seconds on a mid-range phone. When a feature breaks the budget I look for the older, simpler way first (Evidence 10).",
+   "code": "3541-3"
+  },
+  {
+   "kind": "demonstration",
+   "title": "Use a server-side language (PHP)",
+   "content": "I learned PHP by writing it badly: one file that printed HTML, read the form and talked to the database. It worked until I had to change it.\n\nRebuilding that file for the bike shop, I separated deciding from showing, and wrote functions that take values and return values so I could test them without a browser. I learned sessions and cookies by building a login from scratch, then learned why I should not: I had stored a predictable token. Reading about it led me to password hashing, regenerating the session at login, and limiting attempts, which I later added to Mapleframe's own login (Evidence 11).\n\nAt work I write PHP every day, mostly in Laravel: routes, controllers, validation, queued jobs and tests. Knowing plain PHP first means I can see what the framework is doing. When a queued email job silently failed, I traced it to a closure that could not be serialised, which I would not have understood from the framework's documentation alone. I now write a test for the failure before the fix. Evidence 12 is a module I wrote for membership renewals, with its tests and the review comments I answered.",
+   "code": "3541-4"
+  },
+  {
+   "kind": "demonstration",
+   "title": "Use a relational database (MySQL)",
+   "content": "I design tables by asking what must never be true. In the first booking schema I copied the member's name into each booking. When someone changed their name, reports showed two people. That taught me normalisation in a way a definition had not: each fact should live in one place.\n\nOur current schema (Evidence 13) has members, spaces, bookings and payments with foreign keys, and a unique rule that stops two active bookings for one space and time. I learned indexes by measuring. A report took eleven seconds; the query plan showed it reading every row. A combined index on space and start time brought it under a tenth of a second, but made writes slightly slower, so I learned that an index is a trade, not a gift.\n\nI also learned transactions from the double charge I described earlier. I now think about what the database should refuse even if the program is wrong. I practise restoring backups twice a year, because in 2024 we discovered that our nightly backup had been saving an empty file for nine days.",
+   "code": "3541-5"
+  },
+  {
+   "kind": "demonstration",
+   "title": "Use PHP to work with a MySQL database",
+   "content": "Most of my work with PHP and MySQL goes through Laravel's object-relational mapper. I define models and relations, eager-load related rows to avoid repeated queries, and write migrations so that every copy of the database is the same. In Evidence 12 the renewal module finds memberships due to expire, updates them and records a payment inside one transaction.\n\nThe mapper protects me from injection by binding values for me, and I know not to build queries by joining strings. I found one place in our older code that did this in a search box and replaced it with the query builder.",
+   "code": "3541-6"
+  },
+  {
+   "kind": "demonstration",
+   "title": "Build static pages and interactive applications",
+   "content": "I see static and interactive as two ends of one scale, and choose the least that will do the job. The food bank page is static because its content changes weekly and its readers have old phones. The membership calculator is interactive in the browser because the answer depends only on what the person types. The booking calendar needs the server because the truth is shared.\n\nI learned this by over-building. In 2022 I made a small brochure site as a single-page application. It was slow to open, broke the back button, and the client could not edit it. I rebuilt it as static pages in two days and it has not needed me since. I now write a short note before each build: what changes, how often, who changes it, and what must work without script (Evidence 2). For interactive work I plan states first, including empty, loading, failed and finished, because the first design of almost everyone, including me, forgets three of the four (Evidence 5 and 9).",
+   "code": "3541-7"
+  },
+  {
+   "kind": "demonstration",
+   "title": "Build dynamic web applications",
+   "content": "The booking product (Evidence 9, 13 and 14) is the largest dynamic application I have designed. It serves eleven organisations, each with its own spaces, prices and rules. I joined when it was a set of scripts and led its move to a model, view and controller structure over eight months.\n\nThe decision I learned most from was how to separate organisations. I first put a filter in every query, and in testing found two screens where I had forgotten it, which would have shown one group's members to another. I moved the rule into one place that every query passes through, and wrote a test that fails if a new table is missing it. The lesson was that a rule that depends on remembering will be forgotten.\n\nI also learned to release in small steps. We ran the old and new booking screens side by side for a month and compared their results each night. That found a daylight-saving error that would have double-booked a hall. I keep a written record of design decisions, with the options we rejected, so the next person can disagree with the reasons and not only the result (Evidence 14).",
+   "code": "3541-8"
+  },
+  {
+   "kind": "demonstration",
+   "title": "Build applications that communicate asynchronously",
+   "content": "I added asynchronous updates to the booking calendar so that choosing a space shows its free times without reloading the page (Evidence 9 and 15).\n\nThe first version had a fault I did not expect: if someone clicked quickly, an earlier answer could arrive after a later one and show the wrong times. I learned to cancel the earlier request and to check that an answer still matches the current question before drawing it. I also learned to design for waiting. People clicked again when nothing happened, so I show progress after a short delay, keep the old times visible but dimmed, and say plainly when something fails and what to do.\n\nOn the server I return only the data needed, with an honest status code, and check permission again, because the address can be called by anyone. For many organisations at once I cache free times for thirty seconds and clear the cache when a booking is made. If script fails entirely, the form still works with a full page load. Measured on a mid-range phone, changing space went from three seconds to about a third of a second.",
+   "code": "3541-9"
+  },
+  {
+   "kind": "evidence_list",
+   "title": "Evidence list",
+   "content": "- **Evidence 1. Design check used before every build** (outcomes 2681-1). The one-page design check I wrote at Mapleframe in March 2023 and still update. Included because it shows how I turn design principles into questions a team can use.\n- **Evidence 2. Two decision notes: static, interactive or server** (outcomes 2681-1, 3541-7). Two short notes I wrote in 2024 before building client sites. Included because they show me choosing the least technology that does the job, with reasons.\n- **Evidence 3. Food bank volunteer pages: source and screens** (outcomes 2681-2, 2681-4). HTML and CSS of the volunteer pages I rebuilt in 2022, with screen images. Included because it is complete, still in use and edited by people who do not code.\n- **Evidence 4. Validator and keyboard test results** (outcomes 2681-2). Results from my checks of the food bank pages in May 2026. Included because it shows how I maintain static pages after launch.\n- **Evidence 5. Membership calculator: JavaScript source** (outcomes 2681-3, 3541-7). The calculator I wrote in 2023, with comments. Included because it shows one source of information, events and states.\n- **Evidence 6. Code review notes I gave a junior designer** (outcomes 2681-3). Four review comments from February 2025, with names removed. Included because explaining a rule to someone else shows I understand it.\n- **Evidence 7. Food bank project brief, sketches and handover guide** (outcomes 2681-4). The brief, three sketches, test notes and the two-page guide from 2022. Included because it shows the whole project, including what I got wrong.\n- **Evidence 8. Double charge: incident note and fix** (outcomes 3541-1, 3541-5). My incident note from September 2023 and the code for the one-time key. Included because it shows how I reason about failure between client, server and database.\n- **Evidence 9. Booking calendar: interface source and screens** (outcomes 3541-3, 3541-7, 3541-8, 3541-9). Parts of the calendar's HTML, CSS and JavaScript, with screens at three widths. Included because most of my advanced client-side work is here.\n- **Evidence 10. Performance audit, spring 2026** (outcomes 3541-3). Before and after measurements of the calendar on three phones.\n- **Evidence 11. Login hardening: PHP source** (outcomes 3541-4). The login code before and after my changes in 2024. Included because it shows PHP sessions, hashing and limits written and explained by me.\n- **Evidence 12. Membership renewal module: PHP, tests and review** (outcomes 3541-4, 3541-6). A Laravel module I wrote in 2025 with its tests and review comments. Included because it shows PHP working with MySQL inside a transaction.\n- **Evidence 13. Booking database schema and query plans** (outcomes 3541-5, 3541-8). The schema, two query plans and the index change from 2024. Included because it shows database design decisions and their costs.\n- **Evidence 14. Design decision record for the booking product** (outcomes 3541-8). Seven decisions from 2023 to 2025, with the options we rejected. Included because it shows how I separated organisations' data and released safely.\n- **Evidence 15. Asynchronous availability: source and measurements** (outcomes 3541-9). The request handling code and timings from 2025. Included because it shows cancelling, checking and recovering from failure.\n- **Evidence 16. Letter of reference, Mapleframe Labs** (outcomes 2681-4, 3541-4, 3541-8). Letter from my manager, dated October 2026. Included because it confirms my role, dates and what I did myself.\n- **Evidence 17. Work samples list with dates and my part** (outcomes 2681-2, 3541-7). Twelve sites with dates and exactly which parts I made. Included so that assessors can see what is mine and what is the team's.\n- **Evidence 18. Coding club lesson plan** (outcomes 2681-1, 2681-3). A two-hour lesson I wrote for teenagers in 2025. Included because teaching events and structure made me explain them simply."
+  },
+  {
+   "kind": "evidence",
+   "title": "Design check used before every build",
+   "content": "",
+   "code": "2681-1",
+   "no": "1",
+   "description": "The one-page design check I wrote at Mapleframe in March 2023 and still update. Included because it shows how I turn design principles into questions a team can use."
+  },
+  {
+   "kind": "evidence",
+   "title": "Two decision notes: static, interactive or server",
+   "content": "",
+   "code": "2681-1",
+   "no": "2",
+   "description": "Two short notes I wrote in 2024 before building client sites. Included because they show me choosing the least technology that does the job, with reasons."
+  },
+  {
+   "kind": "evidence",
+   "title": "Food bank volunteer pages: source and screens",
+   "content": "",
+   "code": "2681-2",
+   "no": "3",
+   "description": "HTML and CSS of the volunteer pages I rebuilt in 2022, with screen images. Included because it is complete, still in use and edited by people who do not code."
+  },
+  {
+   "kind": "evidence",
+   "title": "Validator and keyboard test results",
+   "content": "",
+   "code": "2681-2",
+   "no": "4",
+   "description": "Results from my checks of the food bank pages in May 2026. Included because it shows how I maintain static pages after launch."
+  },
+  {
+   "kind": "evidence",
+   "title": "Membership calculator: JavaScript source",
+   "content": "",
+   "code": "2681-3",
+   "no": "5",
+   "description": "The calculator I wrote in 2023, with comments. Included because it shows one source of information, events and states."
+  },
+  {
+   "kind": "evidence",
+   "title": "Code review notes I gave a junior designer",
+   "content": "",
+   "code": "2681-3",
+   "no": "6",
+   "description": "Four review comments from February 2025, with names removed. Included because explaining a rule to someone else shows I understand it."
+  },
+  {
+   "kind": "evidence",
+   "title": "Food bank project brief, sketches and handover guide",
+   "content": "",
+   "code": "2681-4",
+   "no": "7",
+   "description": "The brief, three sketches, test notes and the two-page guide from 2022. Included because it shows the whole project, including what I got wrong."
+  },
+  {
+   "kind": "evidence",
+   "title": "Double charge: incident note and fix",
+   "content": "",
+   "code": "3541-1",
+   "no": "8",
+   "description": "My incident note from September 2023 and the code for the one-time key. Included because it shows how I reason about failure between client, server and database."
+  },
+  {
+   "kind": "evidence",
+   "title": "Booking calendar: interface source and screens",
+   "content": "",
+   "code": "3541-3",
+   "no": "9",
+   "description": "Parts of the calendar's HTML, CSS and JavaScript, with screens at three widths. Included because most of my advanced client-side work is here."
+  },
+  {
+   "kind": "evidence",
+   "title": "Performance audit, spring 2026",
+   "content": "",
+   "code": "3541-3",
+   "no": "10",
+   "description": "Before and after measurements of the calendar on three phones."
+  },
+  {
+   "kind": "evidence",
+   "title": "Login hardening: PHP source",
+   "content": "",
+   "code": "3541-4",
+   "no": "11",
+   "description": "The login code before and after my changes in 2024. Included because it shows PHP sessions, hashing and limits written and explained by me."
+  },
+  {
+   "kind": "evidence",
+   "title": "Membership renewal module: PHP, tests and review",
+   "content": "",
+   "code": "3541-4",
+   "no": "12",
+   "description": "A Laravel module I wrote in 2025 with its tests and review comments. Included because it shows PHP working with MySQL inside a transaction."
+  },
+  {
+   "kind": "evidence",
+   "title": "Booking database schema and query plans",
+   "content": "",
+   "code": "3541-5",
+   "no": "13",
+   "description": "The schema, two query plans and the index change from 2024. Included because it shows database design decisions and their costs."
+  },
+  {
+   "kind": "evidence",
+   "title": "Design decision record for the booking product",
+   "content": "",
+   "code": "3541-8",
+   "no": "14",
+   "description": "Seven decisions from 2023 to 2025, with the options we rejected. Included because it shows how I separated organisations' data and released safely."
+  },
+  {
+   "kind": "evidence",
+   "title": "Asynchronous availability: source and measurements",
+   "content": "",
+   "code": "3541-9",
+   "no": "15",
+   "description": "The request handling code and timings from 2025. Included because it shows cancelling, checking and recovering from failure."
+  },
+  {
+   "kind": "reference",
+   "title": "Letter of reference, Mapleframe Labs",
+   "content": "Mapleframe Labs Inc.\n410 Sample Street, Toronto, ON\n\nOctober 14, 2026\n\nTo the PLAR assessors, Thompson Rivers University\n\nI am the co-founder and chief technology officer of Mapleframe Labs Inc. and have managed Alex Morgan since October 2021. Alex was hired as a web designer and became our senior web designer in June 2024.\n\nAlex designs and builds client sites and our own booking product. Alex wrote most of the calendar interface and the availability requests, led the move of the booking product to a model, view and controller structure, and designed the current booking tables together with one other developer. The hardening of our login was Alex's own work from start to finish, as was the membership renewal module, which I reviewed.\n\nWhat stands out is how Alex learns. After a customer was charged twice in 2023, Alex wrote the incident note, proposed the fix, and then taught the team the four questions we still ask at every boundary: late, missing, repeated or hostile.\n\nI would be glad to confirm any of this.\n\nDana Whitlock\nCo-founder and Chief Technology Officer\ndana.whitlock@mapleframe.example.test · 647-555-0119\n",
+   "code": "2681-4",
+   "no": "16",
+   "description": "Letter from my manager, dated October 2026. Included because it confirms my role, dates and what I did myself."
+  },
+  {
+   "kind": "evidence",
+   "title": "Work samples list with dates and my part",
+   "content": "",
+   "code": "2681-2",
+   "no": "17",
+   "description": "Twelve sites with dates and exactly which parts I made. Included so that assessors can see what is mine and what is the team's."
+  },
+  {
+   "kind": "evidence",
+   "title": "Coding club lesson plan",
+   "content": "",
+   "code": "2681-1",
+   "no": "18",
+   "description": "A two-hour lesson I wrote for teenagers in 2025. Included because teaching events and structure made me explain them simply."
+  }
+ ],
+ "noAnswers": [
+  27,
+  30,
+  39
+ ]
+}
