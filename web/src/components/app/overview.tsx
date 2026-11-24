@@ -122,7 +122,7 @@ export function CaseTable({ title, cases, showAdvisor, base }: { title: string; 
         <h2 id="cases-heading" className="text-[17px] font-semibold">{title}</h2>
         <span className="text-[13px] text-label-2 tabular-nums">{cases.length} cases</span>
       </div>
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full min-w-[640px] text-[14px]">
           <thead>
             <tr className="border-b border-separator text-left text-[13px] text-label-2">

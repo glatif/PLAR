@@ -6,6 +6,9 @@
   "scripts": {
     "doctor": "tsx src/doctor.ts",
     "check": "tsx src/check.ts --target server",
+    "pages": "tsx src/pages.ts",
+    "walk": "tsx src/walk.ts",
+    "mock-ai": "tsx src/mock-ai.ts",
     "check:dev": "tsx src/check.ts --target dev",
     "dev:seed": "node --env-file=.env.local -e \"const u=process.env.PLAR_DEV_DB_URL; if(!u){console.error('Set PLAR_DEV_DB_URL in harness/.env.local first.');process.exit(1)} require('node:child_process').execFileSync('psql',[u,'-v','ON_ERROR_STOP=1','-q','-f','../supabase/seed.sql'],{stdio:'inherit'})\"",
     "types": "tsx src/types.ts --target dev",
@@ -30,6 +33,7 @@
   },
   "devDependencies": {
     "@types/node": "^24.10.1",
+    "playwright": "^1.65.1",
     "tsx": "^4.20.6",
     "typescript": "^5.9.3"
   }

@@ -23,10 +23,18 @@ export async function POST(request: NextRequest) {
 
   const content = await extractText(data, mime);
   const kind = text("kind");
+  // Evidence named "07 Project brief.pdf" keeps its number; otherwise it takes the next one.
+  const name = file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").trim();
+  const numbered = kind === "evidence" ? name.match(/^0*(\d{1,2})[ .]+(.+)$/) : null;
+  let number = text("evidence_no") || numbered?.[1] || "";
+  if (kind === "evidence" && !number && !text("doc")) {
+    const { count } = await db.from("documents").select("id", { count: "exact", head: true }).eq("case_id", text("case")).eq("kind", "evidence");
+    number = String((count ?? 0) + 1);
+  }
   const fields = {
-    title: text("title") || file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "),
+    title: text("title") || numbered?.[2] || name,
     file_name: file.name.slice(0, 160), mime, bytes: data.length,
-    criterion_id: text("criterion") || null, evidence_no: text("evidence_no") || null, description: text("description"),
+    criterion_id: text("criterion") || null, evidence_no: number || null, description: text("description"),
     ...(content || kind !== "evidence" ? { content } : {}),
   };
   let id = text("doc");

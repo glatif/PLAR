@@ -46,8 +46,8 @@ export async function InsightsPage({ role }: { role: RoleSlug }) {
   const spans = stageOrder.filter((s) => s !== "closed").map((s, i, list) => {
     const xs: number[] = [];
     for (const m of firsts.values()) { const a = m.get(s); const next = list.slice(i + 1).map((n) => m.get(n)).find(Boolean); if (a && next && next >= a) xs.push((next - a) / DAY); }
-    return { label: stageMeta[s].label, value: Math.round(median(xs)), note: plural(xs.length, "case") };
-  }).filter((s) => s.label !== "Credit entry");
+    return { label: stageMeta[s].label, value: Math.round(median(xs)), note: plural(xs.length, "case"), count: xs.length };
+  }).filter((s) => s.count && s.label !== "Credit entry");
 
   const split = (criteria ?? []).map((k) => {
     const vs = (finals ?? []).filter((f) => f.criterion_id === k.id).flatMap((f) => [f.value_lower, f.value_upper]);

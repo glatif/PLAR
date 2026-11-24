@@ -7,7 +7,7 @@ import { Field, Input, Select, StepForm, Submit, Textarea } from "@/components/f
 import { NewPassword } from "@/components/flow/new-password";
 import { Empty, Facts, Note, PageHeader, Panel, RowLink, StageBadge } from "@/components/flow/ui";
 import { ChecklistRead, CommentCard, FeedbackHistory, RatingTable, ReportText, cells, ratingHead, type Ctx } from "@/components/flow/views/shared";
-import { addComment, saveSummary, tickChecklist } from "@/app/workspace/flow-actions";
+import { addComment, tickChecklist } from "@/app/workspace/flow-actions";
 import type { Outputs } from "@/lib/ai/types";
 import type { Viewer } from "@/lib/auth";
 import { listCases } from "@/lib/flow/case";
@@ -122,13 +122,10 @@ export async function FeedbackTab({ c, role, ai }: Ctx) {
             {dismissed.length ? <details className="mt-2"><summary className="cursor-pointer py-1 text-[13.5px] text-label-2">{dismissed.length} dismissed</summary><div className="mt-2 grid gap-3">{dismissed.map((x) => <CommentCard key={x.id} c={c} comment={x} mode="advisor" />)}</div></details> : null}
           </Panel>
           <Panel title={round.kind === "final" ? "Ask for changes" : "Release the feedback"} tone={round.kind === "final" ? undefined : "accent"}>
-            <StepForm key={round.summary} action={saveSummary} values={{ round: round.id }}>
-              <Field label="Summary for the student"><Textarea name="summary" rows={5} defaultValue={round.summary} /></Field>
-              <div className="mt-3 flex flex-wrap gap-2"><Submit variant="neutral">Save draft</Submit></div>
-            </StepForm>
-            <StepForm name="release_feedback" values={{ case: c.id, summary: round.summary }} className="mt-4 border-t border-separator pt-4">
-              <p className="mb-3 text-[14px] text-label-2">Releases {kept.length} comments and the saved summary. The student&rsquo;s sections open for changes again.{suggested.length ? ` ${suggested.length} undecided AI suggestions are dismissed.` : ""}</p>
-              <Submit disabled={!round.summary.trim()} variant={round.kind === "final" ? "secondary" : "primary"} confirm="Release this feedback to the student?">{round.kind === "final" ? "Send back for changes" : "Release feedback"}</Submit>
+            <StepForm key={round.summary} name="release_feedback" values={{ case: c.id, round: round.id }}>
+              <Field label="Summary for the student"><Textarea name="summary" rows={5} defaultValue={round.summary} required /></Field>
+              <p className="my-3 text-[14px] text-label-2">Releases {kept.length} comments and this summary. The student&rsquo;s sections open for changes again.{suggested.length ? ` ${suggested.length} undecided AI suggestions are dismissed.` : ""}</p>
+              <div className="flex flex-wrap gap-2"><Submit variant={round.kind === "final" ? "secondary" : "primary"} confirm="Release this feedback to the student?">{round.kind === "final" ? "Send back for changes" : "Release feedback"}</Submit><Submit name="step" value="save_summary" variant="neutral">Save draft</Submit></div>
             </StepForm>
           </Panel>
         </>

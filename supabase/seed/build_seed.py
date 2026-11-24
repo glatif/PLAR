@@ -57,7 +57,7 @@ PROGRAMS = {"BGS": "Bachelor of General Studies", "BBA": "Bachelor of Business A
 # --- cases ------------------------------------------------------------------
 ORDER = ["intake", "readiness", "onboarding", "portfolio", "feedback", "approval", "assessment", "interview", "report", "review", "decision", "credit", "closed"]
 COUNTS = dict(intake=3, readiness=4, onboarding=3, portfolio=7, feedback=4, approval=3, assessment=4, interview=3, report=3, review=3, decision=3, credit=2, closed=10)
-START = dict(intake=(1, 6), readiness=(6, 16), onboarding=(14, 24), portfolio=(24, 66), feedback=(40, 70), approval=(52, 74), assessment=(58, 78), interview=(62, 80), report=(66, 81), review=(70, 82), decision=(72, 83), credit=(76, 84), closed=(78, 84))
+START = dict(intake=(1, 6), readiness=(6, 16), onboarding=(14, 24), portfolio=(24, 66), feedback=(28, 58), approval=(38, 62), assessment=(40, 68), interview=(46, 72), report=(50, 76), review=(54, 80), decision=(60, 82), credit=(66, 86), closed=(80, 91))
 ADV = ["advisor", "advisor2", "adv3", "adv4"]; PAIRS = [("jordan", "kai"), ("kai", "jordan"), ("as3", "as6"), ("as4", "as5"), ("as6", "jordan"), ("kai", "as8"), ("as7", "as3"), ("as8", "as5")]
 rows = {t: [] for t in "cases case_courses plan_courses questionnaire_responses documents feedback_rounds feedback_comments checklist_items messages extensions case_decisions case_assessors rating_sheets ratings interview_questions interview_notes interviews final_ratings case_awards reports concerns ai_runs case_events tasks".split()}
 names = list(zip(T.FIRST, T.LAST)); R.shuffle(names)
@@ -74,8 +74,12 @@ def ev(c, kind, title, when, actor, audience="everyone", detail=None, hour=None)
 def task(c, who, kind, title, detail, status, due, ai=False):
     rows["tasks"].append(dict(case_id=c["id"], assignee_id=who, kind=kind, title=title, detail=detail, status=status, due_on=None if due is None else day(due), ai_assisted=ai))
 def dec(c, kind, decision, reason, by, when): rows["case_decisions"].append(dict(case_id=c["id"], kind=kind, decision=decision, reason=reason, decided_by=by, created_at=ago(when)))
+import random as _random
+Q = _random.Random(24)  # its own, so adding sample runs doesn't reshuffle everything else
 def ai(c, feature, audience, output, by, when, action="used"):
-    rows["ai_runs"].append(dict(case_id=c["id"], feature=feature, audience=audience, model="sample data", status="done", input_masked="Sample entry for the demonstration. No AI service was called.", masked_count=R.randint(3, 11), output=output, tokens_in=R.randint(2500, 9000), tokens_out=R.randint(350, 1200), cost=0, duration_ms=R.randint(3200, 9800), created_by=by, created_at=ago(when), human_action=action, acted_at=ago(when)))
+    roll = Q.random()
+    action = None if roll < .06 else "dismissed" if roll < .17 else "edited" if roll < .3 else action
+    rows["ai_runs"].append(dict(case_id=c["id"], feature=feature, audience=audience, model="sample data", status="done", input_masked="Sample entry for the demonstration. No AI service was called.", masked_count=Q.randint(3, 11), output=output, tokens_in=Q.randint(2500, 9000), tokens_out=Q.randint(350, 1200), cost=0, duration_ms=Q.randint(3200, 9800), created_by=by, created_at=ago(when), human_action=action, acted_at=ago(when) if action else None))
 def flag(item, why, imp): return dict(item=item, why=why, importance=imp)
 
 def documents(c, upto):
@@ -132,7 +136,8 @@ def build(stage, n, opts=None):
     # When each stage began (days ago), spread between the start and today.
     weights = dict(intake=2, readiness=4, onboarding=4, portfolio=18, feedback=8, approval=4, assessment=8, interview=7, report=5, review=3, decision=3, credit=3, closed=1)
     w = [weights[s] for s in ORDER[: i + 1]]; tot = sum(w); acc = 0; c["t"] = {}
-    for s, x in zip(ORDER, w): c["t"][s] = max(int(round(age * (1 - acc / tot))), 0); acc += x
+    end = o.get("end", 0)
+    for s, x in zip(ORDER, w): c["t"][s] = max(int(round(end + (age - end) * (1 - acc / tot))), 0); acc += x
     t = c["t"]; at = lambda s: i >= ORDER.index(s)
     reason = o.get("closed", "completed") if stage == "closed" else None
     early = reason in ("no_room", "withdrawn")
@@ -200,10 +205,11 @@ def build(stage, n, opts=None):
         if st == "requested": task(c, adv, "extension", f"{sname} · Extension request", "18 weeks", "ready", 2)
     rounds = o.get("rounds", 2 if at("approval") else 0)
     for j in range(rounds):
-        kind = ["detailed", "second"][j]; rid = uid("round", n, kind); when = max(int(t["portfolio"] * (.62 - .25 * j)), 1)
-        rows["feedback_rounds"].append(dict(id=rid, case_id=c["id"], kind=kind, status="released", student_note=None, summary="Thank you for sharing this. Your examples are clear. I'd encourage you to spend more of each section on what you learned, and to mention evidence by number as you go.", requested_at=ago(when + 4), released_at=ago(when), released_by=adv))
+        kind = ["detailed", "second"][j]; rid = uid("round", n, kind); last = t["approval"] + 4 if at("approval") else min(t["feedback"], 6) + 1 if stage == "feedback" else 1; when = max(int(last + (t["portfolio"] - last) * (.55 - .5 * j)), last)
+        rows["feedback_rounds"].append(dict(id=rid, case_id=c["id"], kind=kind, status="released", student_note=None, summary="Thank you for sharing this. Your examples are clear. I'd encourage you to spend more of each section on what you learned, and to mention evidence by number as you go.", requested_at=ago(min(when + 3, max(t["portfolio"], when))), released_at=ago(when), released_by=adv))
         c["t"].setdefault("feedback", when); keep = c["t"]["feedback"]; c["t"]["feedback"] = when; comments(c, rid, kind, True); c["t"]["feedback"] = keep
-        ev(c, "feedback", "Sent for the first, detailed feedback" if j == 0 else "Sent for the second feedback round", when + 4, sid); ev(c, "feedback", "Detailed feedback is ready" if j == 0 else "Second feedback is ready", when, adv)
+        ev(c, "feedback", "Sent for the first, detailed feedback" if j == 0 else "Sent for the second feedback round", min(when + 3, max(t["portfolio"], when)), sid); ev(c, "feedback", "Detailed feedback is ready" if j == 0 else "Second feedback is ready", when, adv)
+        if n % 3: ai(c, "feedback", "advising", dict(summary_draft="Your examples are clear. Spend more of each section on what you learned.", comments=[dict(criterion_code="", quote="", body="I'd encourage you to say what changed in how you work afterwards.", kind="develop")], missing=[flag("Evidence without a reason", "Two pieces don't say why they are included.", "medium")]), adv, when)
     if stage == "portfolio": task(c, sid, "revise" if rounds else "build", "Read your feedback and revise" if rounds else "Start building your portfolio", "Your sections are open for changes" if rounds else "Send one or two parts early for feedback", "ready" if rounds else "todo", 14); return c
     if stage == "feedback":
         kind = o["kind"]; rid = uid("round", n, kind)
@@ -222,7 +228,7 @@ def build(stage, n, opts=None):
     rows["case_assessors"] += [dict(case_id=c["id"], assessor_id=ch, role=Raw("'chair'::public.assessor_role"), assigned_at=ago(t["assessment"])), dict(case_id=c["id"], assessor_id=wr, role=Raw("'writer'::public.assessor_role"), assigned_at=ago(t["assessment"]))]
     dec(c, "assignment", "assigned", "Matched by subject and availability.", P["manager"], t["assessment"]); ev(c, "assessment", "Two assessors chosen", t["assessment"], P["manager"])
     crits = COMP if pathway == "competency" else OUTC
-    strength = R.choice([.95, .85, .8, .7, .55]); base = {}
+    strength = o.get("strength", R.choice([.95, .85, .8, .7, .55])); base = {}
     for who, submitted in ((ch, o.get("chair_done", True) or at("interview")), (wr, o.get("writer_done", True) or at("interview"))):
         est = (round(lower * strength), round(upper * strength))
         rows["rating_sheets"].append(dict(case_id=c["id"], assessor_id=who, overall_note="Thoughtful throughout. Strongest where the writing explains a change of approach." if submitted else "", estimate_lower=est[0] if submitted else None, estimate_upper=est[1] if submitted else None, submitted_at=ago(max(t["assessment"] - R.randint(3, 6), 0)) if submitted else None, ready_at=ago(max(t["interview"], 0)) if at("interview") else None))
@@ -234,6 +240,9 @@ def build(stage, n, opts=None):
         ev(c, "assessment", "Both assessors have submitted", max(t["assessment"] - 6, 0), wr, "staff")
         for k in crits[:8]:
             for who in (ch, wr): rows["interview_questions"].append(dict(case_id=c["id"], criterion_id=k["id"], author_id=who, body=f"Thinking about {k['title'].lower()}, " + ("what would you do differently now, and why?" if who == ch else "can you tell us about a time your first approach didn't work?"), source="assessor" if who == ch else "bank", chosen=at("interview")))
+    if at("interview") and n % 2 == 0:
+        ai(c, "evidence_map", "panel", dict(criteria=[], notes=["Two passages describe the task without saying what was learned."]), wr, t["assessment"] - 2)
+        ai(c, "questions", "panel", dict(questions=[dict(criterion_code=crits[0]["code"], body="Can you tell us about a time this approach didn't work?", why="The portfolio only shows it working.")]), ch, max(t["interview"] + 1, 0))
     if stage == "assessment":
         for who, d, r in ((ch, o.get("chair_done", True), "Chair"), (wr, o.get("writer_done", True), "Writer")):
             if not d: task(c, who, "rate", f"{sname} · Rate the portfolio", f"{r} · private until you both submit", "ready", 6)
@@ -257,7 +266,7 @@ def build(stage, n, opts=None):
         for k in crits[:8]: rows["interview_notes"].append(dict(case_id=c["id"], assessor_id=who, criterion_id=k["id"], body="Gave a second example without prompting and explained the change." if R.random() < strength else "Needed prompting; spoke more about the task."))
     final, rank = {}, "ISO"
     for k in crits:
-        vs = base.get(k["code"], ["S"]); v = max(vs, key=rank.index); v = "S" if v == "I" and R.random() < .45 else v; final[k["code"]] = v
+        vs = base.get(k["code"], ["S"]); v = min(vs, key=rank.index) if strength < .9 and Q.random() < .75 else max(vs, key=rank.index); v = "S" if v == "I" and R.random() < .25 else v; final[k["code"]] = v
         is_low = k["kind"] == "competency" and lower > 0 or bool(k["lower_text"]) and k["kind"] == "outcome"; is_up = k["kind"] == "competency" and upper > 0 or bool(k["upper_text"]) and k["kind"] == "outcome"
         draft = stage == "report" and not o.get("drafted")
         if not draft: rows["final_ratings"].append(dict(case_id=c["id"], criterion_id=k["id"], value_lower=v if is_low else None, value_upper=v if is_up else None, reason="Both assessors agreed after the interview." if len(set(vs)) == 1 else "Raised after the interview added a second example."))
@@ -266,12 +275,15 @@ def build(stage, n, opts=None):
         pct = 1.0 if met >= 7 else .75 if met >= 5 else .45 if met >= 3 else .2 if met else 0
         rl, ru = int(round(lower * pct / 3)) * 3, int(round(upper * pct / 3)) * 3; rc = []
     else: rc = [k["code"] for k in courses if sum(final[x["code"]] in "SO" for x in OUTC if x["course_id"] == k["id"]) >= .75 * sum(x["course_id"] == k["id"] for x in OUTC)]; rl, ru = 3 * ("COMP 2681" in rc), 3 * ("COMP 3541" in rc)
+    fl, fu, freason = rl, ru, "I agree with the assessors' recommendation."
+    if o.get("cut"):
+        fl, fu = (max(rl - 3, 0), ru) if rl else (rl, max(ru - 3, 0)); freason = "One area rests on a single example, so I have awarded three credits less. Discussed with both assessors."
     c.update(rl=rl, ru=ru, met=met)
     why = f"{met} of {len(crits)} rated satisfactory or outstanding. The recommendation reflects how well the learning transfers."
     drafted = stage != "report" or o.get("drafted")
     if stage == "decision" and o.get("mismatch"): why = "Met every criterion at a high level." # planted: report and award disagree
     rows["case_awards"].append(dict(case_id=c["id"], recommended_lower=rl if drafted else None, recommended_upper=ru if drafted else None, recommended_courses=rc if drafted else [], recommended_reason=why if drafted else "", recommended_at=ago(max(t["report"] - 1, 0)) if drafted else None,
-        final_lower=rl if at("credit") or o.get("decided") else None, final_upper=ru if at("credit") or o.get("decided") else None, final_courses=rc if at("credit") or o.get("decided") else [], final_reason="I agree with the assessors' recommendation." if at("credit") or o.get("decided") else "", decided_by=P["director"] if at("credit") or o.get("decided") else None, decided_at=ago(t["credit"] + 1 if at("credit") else 1) if at("credit") or o.get("decided") else None))
+        final_lower=fl if at("credit") or o.get("decided") else None, final_upper=fu if at("credit") or o.get("decided") else None, final_courses=rc if at("credit") or o.get("decided") else [], final_reason=freason if at("credit") or o.get("decided") else "", decided_by=P["director"] if at("credit") or o.get("decided") else None, decided_at=ago(t["credit"] + 1 if at("credit") else 1) if at("credit") or o.get("decided") else None))
     strong = [CRIT[k]["title"] for k, v in final.items() if v == "O"][:3] or [CRIT[k]["title"] for k, v in final.items() if v == "S"][:2]; weak = [CRIT[k]["title"] for k, v in final.items() if v == "I"][:3]
     sections = dict(summary=f"Thank you for sharing your portfolio and for a thoughtful conversation. The assessors met a learner who reflects on work and uses that reflection. {met} of {len(crits)} areas were rated satisfactory or outstanding.", strengths=f"The portfolio and interview showed particular depth in {', '.join(s.lower() for s in strong)}. Examples moved from what happened to what was understood and where it has been used since.",
         developing="In a few places the writing described the task more than the learning, and the interview filled much of that gap.", inconclusive=f"The assessment did not substantiate {', '.join(s.lower() for s in weak)}." if weak else "None.", courses="A course with a research or statistics focus would build on these strengths." if pathway == "competency" else "The remaining computing courses will build on this work.")
@@ -289,11 +301,13 @@ def build(stage, n, opts=None):
         return c
     ev(c, "review", "Report logged", max(t["review"] - 1, 0), adv, "staff"); dec(c, "report_review", "endorsed", "Complete and consistent.", P["manager"], t["decision"]); ev(c, "decision", "Report endorsed", t["decision"], P["manager"], "staff")
     ai(c, "report_check", "office", dict(consistent="yes", summary="The ratings, the story and the recommended credit agree.", flags=[], tone=[]), P["manager"], t["decision"])
+    if n % 2 == 0: ai(c, "report_draft", "panel", sections, wr, t["report"])
+    if at("credit"): ai(c, "decision", "office", dict(summary="The report, the ratings and the recommended credit agree. The weakest area is named in the report. Nothing is open on this case.", supports=["The ratings after the interview are supported by examples in the report"], against=["One area was not substantiated"], flags=[], questions=[]), P["director"], t["credit"] + 1)
     if stage == "decision":
         if o.get("decided"): dec(c, "final", f"{rl} lower, {ru} upper", "I agree with the assessors' recommendation.", P["director"], 1); ev(c, "decision", "Final decision recorded", 1, P["director"], "office"); [task(c, P[x], "release", f"{sname} · Release the result", "Decided", "ready", 1) for x in ("director", "manager")]
         else: task(c, P["director"], "decide", f"{sname} · Final credit decision", "Report endorsed", "review", 3, True)
         return c
-    dec(c, "final", f"{rl} lower, {ru} upper", "I agree with the assessors' recommendation.", P["director"], t["credit"] + 1); ev(c, "decision", "Final decision recorded", t["credit"] + 1, P["director"], "office")
+    dec(c, "final", f"{fl} lower, {fu} upper", freason, P["director"], t["credit"] + 1); ev(c, "decision", "Final decision recorded", t["credit"] + 1, P["director"], "office")
     dec(c, "release", "released", None, P["director"], t["credit"]); ev(c, "credit", "Your result is ready", t["credit"], P["director"])
     if stage == "credit":
         if o.get("requested"): ev(c, "credit", "Credit request sent to Records", 1, adv)
@@ -314,7 +328,7 @@ OPTS = {
     "review": [dict(advisor="advisor"), dict(logged=1, advisor="advisor2"), dict(logged=1, advisor="adv4")],
     "decision": [dict(advisor="advisor"), dict(mismatch=1, advisor="advisor2"), dict(decided=1, advisor="adv3")],
     "credit": [dict(advisor="advisor"), dict(requested=1, advisor="advisor2")],
-    "closed": [dict(pathway="course", pair=("jordan", "kai"), advisor="advisor"), dict(), dict(), dict(), dict(), dict(), dict(), dict(appeal=1), dict(closed="no_room", age=40), dict(closed="withdrawn", age=52)],
+    "closed": [dict(pathway="course", pair=("jordan", "kai"), advisor="advisor", end=3, strength=.9), dict(end=8, strength=.62), dict(end=13, strength=.95), dict(end=17, strength=.5, cut=1), dict(end=22, strength=.85), dict(end=27, strength=.7), dict(end=34, strength=.8, cut=1), dict(end=6, strength=.6, appeal=1), dict(closed="no_room", age=40, end=36), dict(closed="withdrawn", age=52, end=41)],
 }
 allc, n = [], 0
 for s in ORDER:
@@ -375,7 +389,9 @@ update public.cases c set
   sections_done = least(c.sections_total, (select count(distinct d.kind) from public.documents d where d.case_id = c.id and d.kind = any (case c.pathway
     when 'course' then array['resume','cover_letter','demonstration','evidence_list','evidence'] else array['resume','cover_letter','contents','learning','demonstration','evidence_list','evidence'] end)
     and (length(d.content) > 0 or d.file_path is not null or d.kind = 'evidence')));
-update public.cases set updated_at = coalesce((select max(occurred_at) from public.case_events e where e.case_id = cases.id), updated_at);""")
+alter table public.cases disable trigger cases_set_updated_at;
+update public.cases set updated_at = coalesce((select max(occurred_at) from public.case_events e where e.case_id = cases.id), updated_at);
+alter table public.cases enable trigger cases_set_updated_at;""")
 open(os.path.join(ROOT, "supabase", "seed.sql"), "w", encoding="utf8").write("\n".join(out) + "\n")
 
 # --- what each demo account should see (for harness/src/check.ts) -------------

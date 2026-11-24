@@ -20,7 +20,7 @@ export function WorkspaceNav({ variant = "sidebar" }: { variant?: "sidebar" | "t
 
   if (variant === "tabs") {
     return (
-      <nav aria-label={`${role.label} navigation`} className="-mx-4 overflow-x-auto px-4">
+      <nav aria-label={`${role.label} navigation`} className="-mx-4 relative overflow-x-auto px-4">
         <ul className="flex gap-2">
           {role.nav.map((item) => {
             const selected = pathname === item.href || (item.href.split("/").length > 3 && pathname.startsWith(`${item.href}/`));

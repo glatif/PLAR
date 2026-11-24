@@ -26,7 +26,7 @@ export const featureInfo: Record<FeatureKey, { label: string; button: string; wh
   approval: { label: "Approval brief", button: "Brief me with AI", who: "Manager, Director", about: "Flags what matters for the approval and who would be a good pair of assessors.", audience: "office" },
   evidence_map: { label: "Evidence map", button: "Map evidence with AI", who: "Assessor", about: "Finds where each criterion is addressed. It gives no ratings.", audience: "panel" },
   questions: { label: "Interview questions", button: "Suggest questions with AI", who: "Assessor", about: "Suggests open questions for what the portfolio leaves unclear.", audience: "panel" },
-  rating_check: { label: "Rating second look", button: "Compare with AI", who: "Assessor", about: "Suggests a rating to compare with your own, only after you've submitted. Not confirmed by the department.", audience: "panel" },
+  rating_check: { label: "Rating second look", button: "Compare with AI", who: "Assessor", about: "Suggests a rating to compare with your own, only after you've submitted.", audience: "panel" },
   report_draft: { label: "Report draft", button: "Draft with AI", who: "Assessor (writer)", about: "Drafts the report from the agreed ratings and notes.", audience: "panel" },
   report_check: { label: "Report check", button: "Check with AI", who: "Manager, Director", about: "Checks that the ratings, the story and the credit agree.", audience: "office" },
   decision: { label: "Decision brief", button: "Brief me with AI", who: "Director", about: "Puts what supports the award, what doesn't and what's unclear on one page.", audience: "office" },

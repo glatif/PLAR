@@ -23,7 +23,7 @@ function Flags({ title, items }: { title: string; items: Flag[] }) {
         {[...items].sort((a, b) => rank[a.importance] - rank[b.importance]).map((f, i) => (
           <li key={i} className="flex flex-col gap-1 rounded-sm bg-surface px-3.5 py-2.5 shadow-[inset_0_0_0_1px_var(--separator)] sm:flex-row sm:items-start sm:gap-3">
             <Badge tone={tone[f.importance]} icon={f.importance === "high" ? <AlertFilled /> : undefined} className="shrink-0 self-start">{label[f.importance]}</Badge>
-            <span className="text-[14.5px] leading-[21px]"><strong>{f.item}.</strong> {f.why}</span>
+            <span className="text-[14.5px] leading-[21px]"><strong>{f.item.replace(/[.:]+$/, "")}.</strong> {f.why}</span>
           </li>
         ))}
       </ul>
@@ -134,7 +134,7 @@ function Inner({ feature, reference, runs, enabled, blocked, names, use, readOnl
   return (
     <section aria-label={`${info.label} (AI)`} className="rounded-lg bg-ai-subtle p-4 shadow-[inset_0_0_0_1px_var(--ai-border)] sm:p-5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-ai text-white"><AiSparkle className="size-[18px]" /></span>
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-surface shadow-[inset_0_0_0_1px_var(--ai-border)]"><AiSparkle className="size-5" /></span>
         <div className="min-w-0 flex-1"><p className="text-[15.5px] font-semibold">{info.label}</p><p className="text-[13px] leading-[18px] text-label-2">{info.about}</p></div>
         {readOnly ? <span className="text-[13px] text-label-2">Run by the {info.who.toLowerCase()}</span> : enabled ? (
           <Button size="sm" variant="bordered" disabled={pending || Boolean(blocked)} className="h-10 px-4 text-[14px]" onClick={() => start(async () => { setError(null); const r = await runAi(feature, reference); if (!r.ok) setError(r.error); })}>
@@ -150,7 +150,7 @@ function Inner({ feature, reference, runs, enabled, blocked, names, use, readOnl
           <Result feature={feature} output={run.output} names={names} />
           <div className="flex flex-wrap items-center gap-2 border-t border-[var(--ai-border)] pt-3">
             <span className="mr-auto text-[12.5px] leading-[17px] text-label-2">A suggestion. You decide. {run.model}{run.human_action ? ` · marked ${run.human_action}` : ""}</span>
-            {readOnly ? null : use === "comments" ? <Button size="sm" disabled={pending} onClick={() => start(async () => { setError(null); const r = await addSuggestedComments(run.id, reference); if (!r.ok) setError(r.error); })}>Add to the round</Button> : (<>
+            {readOnly ? null : use === "comments" && run.human_action === "used" ? <span className="text-[13px] text-label-2">Added to the round</span> : use === "comments" ? <Button size="sm" disabled={pending} onClick={() => start(async () => { setError(null); const r = await addSuggestedComments(run.id, reference); if (!r.ok) setError(r.error); })}>Add to the round</Button> : (<>
               <Button size="sm" variant="neutral" disabled={pending} aria-pressed={run.human_action === "used"} onClick={() => start(() => recordAiAction(run.id, "used"))}><ThumbsUp className="size-3.5" />{use === "draft" ? "Use this draft" : "Useful"}</Button>
               <Button size="sm" variant="neutral" disabled={pending} aria-pressed={run.human_action === "dismissed"} onClick={() => start(() => recordAiAction(run.id, "dismissed"))}><ThumbsDown className="size-3.5" />Not useful</Button>
             </>)}

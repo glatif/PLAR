@@ -83,7 +83,7 @@ async function RoleOverview({ params }: { params: PageProps<"/workspace/[role]">
       {role === "student" && !data.studentCase ? (
         <section className="card flex flex-col items-start gap-4 p-6"><div><h2 className="text-[19px] font-semibold">Start PLAR</h2><p className="mt-1 text-[15px] text-label-2">Ask for credit for what you&rsquo;ve learned outside university.</p></div><ButtonLink href="/workspace/student/readiness">Start PLAR<ArrowRight aria-hidden className="size-4" /></ButtonLink></section>
       ) : data.studentCase ? (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+        <div className="space-y-6">
           <TaskList title="Your next steps" tasks={data.tasks} />
           <JourneyCard studentCase={data.studentCase} />
         </div>
@@ -108,7 +108,7 @@ function AiShortcut() {
   return (
     <section aria-labelledby="ai-shortcut" className="card flex flex-col gap-4 p-5 sm:p-6">
       <div className="flex items-start gap-4">
-        <span className="flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-ai text-white"><AiSparkle className="size-6" /></span>
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-ai-soft"><AiSparkle className="size-6" /></span>
         <div className="min-w-0">
           <h2 id="ai-shortcut" className="text-[17px] font-semibold">AI settings</h2>
           <p className="mt-0.5 text-[14px] leading-[20px] text-label-2">Swap the model, turn AI buttons on or off, and see what was used.</p>

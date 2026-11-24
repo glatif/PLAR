@@ -89,6 +89,11 @@ as $$
     or exists (
       select 1 from public.case_assessors ca
       where ca.assessor_id = target_profile and private.staff_on_case(ca.case_id)
+    )
+    -- Staff see who the office is, so decisions on a case have a name.
+    or (
+      (private.has_role('advisor') or private.has_role('assessor'))
+      and exists (select 1 from public.role_assignments ra where ra.user_id = target_profile and ra.role in ('manager', 'director'))
     );
 $$;
 

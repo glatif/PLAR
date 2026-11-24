@@ -87,7 +87,7 @@ export function Meter({ value, max, label }: { value: number; max: number; label
 export function StageTrack({ stage }: { stage: CaseStage }) {
   const at = stageOrder.indexOf(stage);
   return (
-    <div className="-mx-1 overflow-x-auto px-1 pb-1">
+    <div className="-mx-1 relative overflow-x-auto px-1 pb-1">
       <ol className="flex min-w-[760px] gap-1" aria-label="Stage of this case">
         {stageOrder.map((s, i) => (
           <li key={s} aria-current={i === at ? "step" : undefined} className="flex-1">
@@ -115,7 +115,7 @@ export function RowLink({ href, title, detail, aside }: { href: string; title: R
 
 export function Tabs({ tabs, active, base }: { tabs: { key: string; label: string; dot?: boolean }[]; active: string; base: string }) {
   return (
-    <nav aria-label="Parts of this case" className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+    <nav aria-label="Parts of this case" className="-mx-4 relative overflow-x-auto px-4 sm:mx-0 sm:px-0">
       <ul className="flex gap-1.5">
         {tabs.map((t) => (
           <li key={t.key} className="shrink-0">

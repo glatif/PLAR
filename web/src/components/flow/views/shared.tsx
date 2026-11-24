@@ -101,8 +101,8 @@ export const RatingBadge = ({ v }: { v: string | null | undefined }) => (v ? <Ba
 
 export function RatingTable({ rows, course, head }: { rows: { code: string; title: string; cells: (string | null | undefined)[]; note?: string | null }[]; course: boolean; head: string[] }) {
   return (
-    <div className="-mx-5 overflow-x-auto px-5 sm:-mx-6 sm:px-6">
-      <table className="w-full min-w-[460px] text-[14.5px]">
+    <div className="-mx-5 relative overflow-x-auto px-5 sm:-mx-6 sm:px-6">
+      <table className="w-full min-w-[280px] text-[14.5px]">
         <thead><tr className="border-b border-separator text-left text-[13px] text-label-2"><th className="py-2 pr-3 font-medium">{course ? "Learning outcome" : "Competency"}</th>{head.map((h) => <th key={h} className="w-20 px-2 py-2 text-center font-medium">{h}</th>)}</tr></thead>
         <tbody>{rows.map((r) => <tr key={r.code} className="border-b border-separator last:border-b-0"><td className="py-2.5 pr-3">{course ? <span className="mr-2 font-mono text-[12.5px] text-label-2">{r.code}</span> : null}{r.title}{r.note ? <span className="block text-[13px] leading-[18px] text-label-2">{r.note}</span> : null}</td>{r.cells.map((v, i) => <td key={i} className="px-2 text-center"><RatingBadge v={v} /></td>)}</tr>)}</tbody>
       </table>
@@ -115,7 +115,7 @@ export function ResultSummary({ sections, ratings, course }: { sections: Record<
     <>
       <Panel title="Assessment report"><ReportText sections={sections} /></Panel>
       <Panel title="Ratings">
-        <RatingTable course={course} head={single ? ["Rating"] : ["Lower", "Upper"]} rows={ratings.map((r) => ({ ...r, cells: single ? [r.lower ?? r.upper] : [r.lower, r.upper] }))} />
+        <RatingTable course={course} head={single ? ["Rating"] : ["Lower", "Upper"]} rows={[...ratings].sort((a, b) => a.code.localeCompare(b.code, "en", { numeric: true })).map((r) => ({ ...r, cells: single ? [r.lower ?? r.upper] : [r.lower, r.upper] }))} />
         <p className="mt-3 text-[13px] text-label-2">O: outstanding. S: satisfactory. I: not substantiated by the portfolio and interview.</p>
       </Panel>
     </>
@@ -128,15 +128,21 @@ export function ResultSummary({ sections, ratings, course }: { sections: Record<
 export function Activity({ c }: { c: FullCase }) {
   return (
     <Panel title="Activity">
+      <ActivityItems events={c.events.slice(0, 10)} />
+      {c.events.length > 10 ? <details className="mt-3"><summary className="inline-flex min-h-9 cursor-pointer items-center text-[14px] font-medium text-accent-text">Show {c.events.length - 10} more</summary><div className="mt-2"><ActivityItems events={c.events.slice(10)} /></div></details> : null}
+    </Panel>
+  );
+}
+function ActivityItems({ events }: { events: FullCase["events"] }) {
+  return (
       <ol className="space-y-3">
-        {c.events.slice(0, 25).map((e) => (
+        {events.map((e) => (
           <li key={e.id} className="flex gap-3">
             <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-fill-1 text-[10.5px] font-semibold text-label-2">{e.actor ? initials(e.actor) : "PL"}</span>
             <div className="min-w-0"><p className="text-[14px] leading-[20px]"><span className="font-medium">{e.title}</span>{e.detail ? <span className="text-label-2"> · {e.detail}</span> : null}</p><p className="text-[12.5px] text-label-2">{e.actor ?? "PLAR"} · {formatDate(e.occurred_at)}{e.audience !== "everyone" ? " · staff only" : ""}</p></div>
           </li>
         ))}
       </ol>
-    </Panel>
   );
 }
 
@@ -187,7 +193,7 @@ export function PlanTab({ c, role, ai }: Ctx) {
       ))}
       <Panel title="Program Plan" aside={<span className="text-[13px] text-label-2">{c.program?.name}</span>}>
         {c.plan.length ? (
-          <div className="-mx-5 overflow-x-auto px-5 sm:-mx-6 sm:px-6">
+          <div className="-mx-5 relative overflow-x-auto px-5 sm:-mx-6 sm:px-6">
             <table className="w-full min-w-[560px] text-[14px]">
               <thead><tr className="border-b border-separator text-left text-[13px] text-label-2"><th className="py-2 pr-3 font-medium">Course</th><th className="px-2 font-medium">Credits</th><th className="px-2 font-medium">Level</th><th className="px-2 font-medium">Area</th><th className="pl-2 font-medium">Status</th></tr></thead>
               <tbody>{c.plan.map((p) => { const asked = c.courses.some((k) => k.code === p.code); const [tone, label] = planTone[p.status] ?? planTone.remaining; return <tr key={p.id} className={cn("border-b border-separator last:border-b-0", asked && "bg-accent-subtle")}><td className="py-2.5 pr-3"><span className="font-medium">{p.code}</span> {p.title}{asked ? <Badge tone="accent" className="ml-2">Asked for</Badge> : null}{p.note ? <span className="block text-[13px] text-label-2">{p.note}</span> : null}</td><td className="px-2 tabular-nums">{p.credits}</td><td className="px-2 capitalize">{p.level}</td><td className="px-2 text-label-2">{p.area}</td><td className="pl-2"><Badge tone={tone}>{label}</Badge></td></tr>; })}</tbody>
@@ -300,7 +306,7 @@ export const cells = (c: FullCase, id: string, r?: { value_lower: string | null;
 export function RatingsCompare({ c, finals }: { c: FullCase; finals?: boolean }) {
   const who = c.assessors;
   return (
-    <div className="-mx-5 overflow-x-auto px-5 sm:-mx-6 sm:px-6">
+    <div className="-mx-5 relative overflow-x-auto px-5 sm:-mx-6 sm:px-6">
       <table className="w-full min-w-[560px] text-[14.5px]">
         <thead><tr className="border-b border-separator text-left text-[13px] text-label-2"><th className="py-2 pr-3 font-medium">{c.pathway === "course" ? "Learning outcome" : "Competency"}</th>{who.map((a) => <th key={a.id} className="px-2 text-center font-medium">{a.name}<span className="block text-[12px] font-normal">{a.role}</span></th>)}{finals ? <th className="px-2 text-center font-medium">Final</th> : null}</tr></thead>
         <tbody>

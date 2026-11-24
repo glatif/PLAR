@@ -39,7 +39,7 @@ export function CaseList({ rows, today, showAdvisor = true }: { rows: Row[]; tod
         {showAdvisor && advisors.length > 1 ? <select aria-label="Advisor" value={advisor} onChange={(e) => setAdvisor(e.target.value)} className={select}><option value="all">Every advisor</option>{advisors.map((a) => <option key={a}>{a}</option>)}</select> : null}
         <select aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value)} className={select}><option value="recent">Latest activity</option><option value="waiting">Waiting longest</option><option value="stage">By stage</option><option value="name">By name</option></select>
       </div>
-      <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label="Stage">
+      <div className="-mx-4 flex gap-1.5 relative overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label="Stage">
         <button type="button" aria-pressed={stage === "open"} onClick={() => setStage("open")} className={chip(stage === "open")}>All open <span className="tabular-nums opacity-70">{rows.filter((r) => !closedStage(r.stage)).length}</span></button>
         <button type="button" aria-pressed={stage === "late"} onClick={() => setStage("late")} className={chip(stage === "late")}>Needs a look <span className="tabular-nums opacity-70">{rows.filter(late).length}</span></button>
         {stageOrder.filter((s) => count(s)).map((s) => <button key={s} type="button" aria-pressed={stage === s} onClick={() => setStage(s)} className={chip(stage === s)}>{stageMeta[s].label} <span className="tabular-nums opacity-70">{count(s)}</span></button>)}
@@ -54,8 +54,8 @@ export function CaseList({ rows, today, showAdvisor = true }: { rows: Row[]; tod
               </span>
               <span className="flex shrink-0 flex-col items-end gap-1"><Badge tone={stageMeta[r.stage].tone}>{stageMeta[r.stage].label}</Badge><span className="text-[12px] text-label-2">{r.note ?? (closedStage(r.stage) ? "" : r.dueOn && ["portfolio", "feedback"].includes(r.stage) ? dueLabel(r.dueOn, today) : r.days ? `${r.days} day${r.days === 1 ? "" : "s"} since activity` : "Active today")}</span></span>
             </>);
-            const cls = "flex items-center gap-3 border-b border-separator px-5 py-3 last:border-b-0";
-            return <li key={r.reference}>{r.href ? <Link href={r.href} className={cn(cls, "transition-colors hover:bg-surface-2")}>{inner}</Link> : <div className={cls}>{inner}</div>}</li>;
+            const cls = "flex items-center gap-3 px-5 py-3";
+            return <li key={r.reference} className="border-b border-separator last:border-b-0">{r.href ? <Link href={r.href} className={cn(cls, "transition-colors hover:bg-surface-2")}>{inner}</Link> : <div className={cls}>{inner}</div>}</li>;
           })}</ul>
         ) : <p className="px-6 py-10 text-center text-[14.5px] text-label-2">No cases match.</p>}
       </div>

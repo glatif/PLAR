@@ -91,6 +91,9 @@ These are not stakeholder sources. They are public references used for the desig
 | EXT-MS-EDP | Microsoft Learn: [Enterprise data protection in Microsoft 365 Copilot](https://learn.microsoft.com/en-us/copilot/microsoft-365/enterprise-data-protection); [EDP FAQ](https://learn.microsoft.com/copilot/edpfaq) | [15 §3.1](15-technical-approach.md#31-option-a-the-microsoft-copilot-ecosystem) |
 | EXT-MS-FDY | Microsoft Learn: [Data privacy for Azure OpenAI / Foundry models](https://learn.microsoft.com/en-us/azure/foundry/responsible-ai/openai/data-privacy) | [15 §3.1](15-technical-approach.md#31-option-a-the-microsoft-copilot-ecosystem) |
 
+| TRU-WEB | Thompson Rivers University public pages, read 2026-11-24: [COMP 2681](https://www.tru.ca/distance/courses/comp2681.html), [COMP 3541](https://www.tru.ca/distance/courses/comp3541.html), [Bachelor of Computing Science](https://www.tru.ca/distance/programs/technology/bachelor-of-computing-science.html). Outcomes are paraphrased in the case study. | [19](19-full-flow-plan.md) |
+| EXT-OR | OpenRouter: [structured outputs](https://openrouter.ai/docs/guides/features/structured-outputs), [provider routing](https://openrouter.ai/docs/guides/routing/provider-selection), [Gemini 4 Hydrogen](https://openrouter.ai/google/gemini-4-hydrogen), read 2026-11-24. | [19](19-full-flow-plan.md) |
+
 Provider terms change, so re-check them during the evaluation in [15 §3.4](15-technical-approach.md#34-how-we-will-choose).
 
 ## Hosting server (technical observations)

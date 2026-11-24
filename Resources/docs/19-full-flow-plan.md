@@ -88,3 +88,11 @@ Model: `google/gemini-4-hydrogen` through OpenRouter (project lead, 2026-11-24).
 5. Pages, role by role.
 6. Synthetic history: about 44 cases over 12 weeks.
 7. Walk the case study through every step as every role; then live.
+
+## 7. Built and checked (2026-11-24)
+
+- Database: migrations `20261124100000` and `20261124100100`; 126 pgTAP tests; `harness` 25 checks.
+- Every page of every role opens on desktop and phone with no errors (`npm run pages`).
+- `npm run walk` takes Alex's case from credit room to credit recorded as all six roles, with the access checks. It passed with the **stand-in** for the AI (`npm run mock-ai`).
+- **Not yet checked: real AI answers.** The OpenRouter workspace reached its monthly spending limit on 2026-11-24 (it resets on 1 December; an org admin can raise it). Once it's available, run `npm run walk` without `--mock-ai`: it checks that the AI finds the planted gaps and that nothing identifying was sent.
+- Masking can't catch names it isn't told about, such as a referee's in free text, so reference letters are never sent, only that one is on file. Real student work needs a stronger check and the department's approval first.

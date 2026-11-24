@@ -66,6 +66,8 @@ const portfolio = (c: FullCase) =>
     `DEMONSTRATION OF LEARNING\n${c.documents.filter((d) => d.kind === "demonstration").map((d) => `[${code(c, d.criterion_id) || "general"}] ${d.title}\n${d.content || "(uploaded file; no text)"}`).join("\n\n") || "(none)"}`,
     `EVIDENCE LIST\n${doc(c, "evidence_list") || "(none)"}`,
     `EVIDENCE\n${c.documents.filter((d) => d.kind === "evidence").map((d) => `${d.evidence_no ?? "?"}. ${d.title} [${code(c, d.criterion_id) || "no criterion"}] ${d.description || "(no caption)"}${d.content ? `\n   Text: ${d.content.slice(0, 900)}` : ""}`).join("\n") || "(none)"}`,
+    // A letter names people we can't mask reliably, so only the fact that it's there is sent.
+    `REFERENCE LETTERS\n${c.documents.filter((d) => d.kind === "reference").map((d) => `One on file${d.description ? `: ${d.description}` : ""}. Its text is not included here.`).join("\n") || "(none)"}`,
   ].filter(Boolean).join("\n\n").slice(0, 140_000);
 const ratingsText = (c: FullCase, who?: string) =>
   c.criteria.map((k) => `${k.code} ${k.title}: ${c.ratings.filter((r) => r.criterion_id === k.id && (!who || r.assessor_id === who)).map((r) => `lower ${r.value_lower ?? "-"} upper ${r.value_upper ?? "-"}${r.note ? ` (${r.note})` : ""}`).join(" | ") || "not rated"}`).join("\n");

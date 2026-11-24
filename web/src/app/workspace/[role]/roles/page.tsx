@@ -176,7 +176,7 @@ function AccessMatrix() {
           </span>
         </div>
       </div>
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full min-w-[680px] border-collapse text-left">
           <thead>
             <tr className="bg-surface-2">

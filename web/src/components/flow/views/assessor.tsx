@@ -6,7 +6,7 @@ import { Field, Input, Select, StepForm, Submit, Textarea } from "@/components/f
 import { Empty, Facts, Note, PageHeader, Panel, RowLink, StageBadge } from "@/components/flow/ui";
 import { List } from "@/components/flow/views/advisor";
 import { RatingsCompare, RatingTable, ReportText, ScaleNote, cells, levelsOf, ratingHead, ratingWords, type Ctx } from "@/components/flow/views/shared";
-import { addQuestion, saveFinal, saveNote, saveRating, saveReport, saveSheet, updateQuestion } from "@/app/workspace/flow-actions";
+import { addQuestion, saveFinal, saveNote, saveRating, saveSheet, updateQuestion } from "@/app/workspace/flow-actions";
 import type { Outputs } from "@/lib/ai/types";
 import type { Viewer } from "@/lib/auth";
 import type { Criterion, FullCase } from "@/lib/flow/case";
@@ -260,15 +260,18 @@ export function ReportTab({ c, viewer, ai }: Ctx) {
       {c.stage === "report" && me === "writer" && r.status !== "chair_review" ? <AiPanel feature="report_draft" reference={c.reference} runs={c.runs} enabled={ai("report_draft")} names={names(c)} use="draft" blocked={c.finals.length < c.criteria.length ? "Agree the final ratings first." : null} /> : null}
       <Panel title="Assessment report" aside={<Badge tone={reportState[r.status][1]}>{reportState[r.status][0]}</Badge>}>
         {edit ? (
-          <StepForm key={draft ? run!.id : "own"} action={saveReport} values={{ case: c.id }} className="space-y-4">
-            <p className="text-[14px] text-label-2">The student reads this. Positive, objective and specific, and the story agrees with the ratings.{draft ? " The AI draft is filled in below: change it, then save." : ""}</p>
+          <StepForm key={draft ? run!.id : "own"} name={me === "writer" ? "send_to_chair" : "chair"} values={{ case: c.id }} className="space-y-4">
+            <p className="text-[14px] text-label-2">The student reads this. Positive, objective and specific, and the story agrees with the ratings.{draft ? " The AI draft is filled in below: change it, then send it." : ""}</p>
             {heads.map(([k, label, rows]) => <Field key={k} label={label}><Textarea name={k} rows={rows} defaultValue={(draft && run!.acted_at && run!.acted_at > r.updated_at ? draft[k] : saved[k]) || draft?.[k] || ""} className="font-serif text-[16px] leading-[25px]" /></Field>)}
-            <Submit variant="secondary">Save draft</Submit>
+            {me === "writer" ? <div className="flex flex-wrap gap-2"><Submit>Send to the chair</Submit><Submit name="step" value="save_report" variant="neutral">Save draft</Submit></div> : (
+              <>
+                <Field label="Note" hint="Needed if you ask for changes."><Textarea name="note" rows={2} /></Field>
+                <div className="flex flex-wrap gap-2"><Submit name="decision" value="submit" confirm="Submit the report? It goes to the advisor and the office.">Submit the report</Submit><Submit name="decision" value="return" variant="neutral">Ask for changes</Submit><Submit name="step" value="save_report" variant="plain">Save my edits</Submit></div>
+              </>
+            )}
           </StepForm>
         ) : Object.values(saved).some(Boolean) ? <ReportText sections={saved} /> : <p className="text-[14.5px] text-label-2">The writer hasn&rsquo;t started yet.</p>}
       </Panel>
-      {c.stage === "report" && me === "writer" && ["drafting", "returned"].includes(r.status) ? <Panel title="Send to the chair" tone="accent"><StepForm name="send_to_chair" values={{ case: c.id }}><p className="mb-3 text-[14.5px] text-label-2">Save your draft first. The final ratings and recommended credit need to be recorded.</p><Submit>Send to the chair</Submit></StepForm></Panel> : null}
-      {c.stage === "report" && me === "chair" && r.status === "chair_review" ? <Panel title="Chair's review" tone="accent"><StepForm name="chair" values={{ case: c.id }} className="space-y-3"><Field label="Note" hint="Needed if you ask for changes."><Textarea name="note" rows={3} /></Field><div className="flex flex-wrap gap-2"><Submit name="decision" value="submit" confirm="Submit the report? It goes to the advisor and the office.">Submit the report</Submit><Submit name="decision" value="return" variant="neutral">Ask for changes</Submit></div></StepForm></Panel> : null}
       {c.finals.length ? <Panel title="Final ratings"><RatingTable course={c.pathway === "course"} head={ratingHead(c)} rows={c.criteria.map((k) => ({ code: k.code, title: k.title, cells: cells(c, k.id, c.finals.find((f) => f.criterion_id === k.id)) }))} /></Panel> : null}
     </div>
   );

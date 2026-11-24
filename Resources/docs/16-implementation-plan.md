@@ -56,6 +56,8 @@ PLAR-Project/
 | ADR-010 | **Supabase** (Canada (Central) region) as the backend: Postgres with row-level security, Auth, Storage, Queues and Cron, Realtime, pgvector. Schema changes as Supabase CLI migrations with generated TypeScript types (no Prisma). Separate dev, staging and production projects. | Accepted (2026-10-31) | Project lead. Paid plan assumed for backups and SSO |
 | ADR-011 | **Auth via Supabase Auth**: Microsoft Entra ID for staff and assessors, email link for students, a development-only demo login | Proposed | Needs the TRU IT app registration (Q-SYS-1) |
 | ADR-012 | **Hosting**: the Next.js app on our own server in Canada with a proper domain and HTTPS; staging auto-deploys, production is released on purpose | Accepted (2026-10-31) | Project lead. Provider and domain to be named |
+| ADR-013 | **Workflow in the database**: every step is a security-definer function that checks role and stage; pages call it, AI never does. Drafts are plain writes under row-level security | Accepted (2026-11-24) | [19](19-full-flow-plan.md) |
+| ADR-014 | **AI through OpenRouter** (`web/src/lib/ai`): masked input, JSON-schema answers, `data_collection: deny`, every run recorded, model and features set by an admin in the database. Synthetic data only | Accepted (2026-11-24), for the demo | Project lead; Q-AI-7 and Q-SCOPE-2 stay open |
 
 New decisions get a row here. Superseded ones are marked, never deleted.
 

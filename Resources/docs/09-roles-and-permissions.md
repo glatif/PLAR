@@ -19,6 +19,8 @@ This page sets out who does what according to the sources, where the sources dis
 
 **Decision (project lead, 2026-11-19): six platform roles for now.** Student, Advisor, Assessor (chair or writer), PLAR Manager, PLAR Director and Admin. The **booking coordinator is not a separate role**: advisors book interviews. New / apprentice assessors are not a role for now. Administrative and CUPE staff tasks sit with the Admin role. This is how the database is set up (`app_role`, migration `20261119174054_six_roles`), and it's shown on the admin's Roles and access page in the app.
 
+**Built (2026-11-24):** the access matrix in [19 §3](19-full-flow-plan.md#3-who-sees-what) is enforced by row-level security and tested per role (`supabase/tests/database/004_full_flow.test.sql`). Approve, assign, review, decide and release can each be held by the Manager, the Director or both, in Admin → Workflow, until Q-ROLE-1 to Q-ROLE-3 are answered.
+
 ## 2. Roles outside PLAR (that the workflow touches)
 
 | Role | Interaction | Sources |

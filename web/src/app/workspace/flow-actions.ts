@@ -32,6 +32,7 @@ const steps: Record<string, { run: (db: Db, f: FormData) => Reply; done: string 
   sign: { done: "Signed.", run: (db, f) => db.rpc("student_sign_statement", { p_case: id(f), p_name: s(f, "name") }) },
   request_feedback: { done: "Sent to your advisor.", run: (db, f) => db.rpc("student_request_feedback", { p_case: id(f), p_note: s(f, "note") }) },
   submit_final: { done: "Your portfolio is submitted.", run: (db, f) => db.rpc("student_submit_final", { p_case: id(f) }) },
+  save_summary: { done: "Draft saved.", run: (db, f) => db.from("feedback_rounds").update({ summary: s(f, "summary") }).eq("id", s(f, "round")) },
   release_feedback: { done: "Feedback released to the student.", run: (db, f) => db.rpc("advisor_release_feedback", { p_case: id(f), p_summary: s(f, "summary") }) },
   send_for_approval: { done: "Sent for approval.", run: (db, f) => db.rpc("advisor_send_for_approval", { p_case: id(f), p_note: s(f, "note") }) },
   mark_comment: { done: "Saved.", run: (db, f) => db.rpc("student_mark_comment", { p_comment: s(f, "comment"), p_done: yes(f, "done") }) },
@@ -45,8 +46,9 @@ const steps: Record<string, { run: (db: Db, f: FormData) => Reply; done: string 
   identity: { done: "Recorded.", run: (db, f) => db.rpc("advisor_confirm_identity", { p_case: id(f), p_status: s(f, "decision"), p_method: s(f, "method") }) },
   complete_interview: { done: "Interview completed.", run: (db, f) => db.rpc("assessor_complete_interview", { p_case: id(f) }) },
   set_award: { done: "Recommendation saved.", run: (db, f) => db.rpc("assessor_set_award", { p_case: id(f), p_lower: n(f, "lower"), p_upper: n(f, "upper"), p_courses: all(f, "courses"), p_reason: s(f, "reason") }) },
-  send_to_chair: { done: "Sent to the chair.", run: (db, f) => db.rpc("assessor_send_to_chair", { p_case: id(f) }) },
-  chair: { done: "Saved.", run: (db, f) => db.rpc("assessor_chair_decide", { p_case: id(f), p_submit: s(f, "decision") === "submit", p_note: s(f, "note") }) },
+  save_report: { done: "Draft saved.", run: (db, f) => keepReport(db, f) },
+  send_to_chair: { done: "Sent to the chair.", run: async (db, f) => { const kept = await keepReport(db, f); return kept.error ? kept : db.rpc("assessor_send_to_chair", { p_case: id(f) }); } },
+  chair: { done: "Saved.", run: async (db, f) => { const kept = await keepReport(db, f); return kept.error ? kept : db.rpc("assessor_chair_decide", { p_case: id(f), p_submit: s(f, "decision") === "submit", p_note: s(f, "note") }); } },
   log_report: { done: "Logged.", run: (db, f) => db.rpc("advisor_log_report", { p_case: id(f) }) },
   review_report: { done: "Recorded.", run: (db, f) => db.rpc("office_review_report", { p_case: id(f), p_endorse: s(f, "decision") === "endorse", p_note: s(f, "note") }) },
   decide: { done: "Decision recorded. It isn't released yet.", run: (db, f) => db.rpc("office_decide", { p_case: id(f), p_lower: n(f, "lower"), p_upper: n(f, "upper"), p_courses: all(f, "courses"), p_reason: s(f, "reason") }) },
@@ -55,6 +57,12 @@ const steps: Record<string, { run: (db: Db, f: FormData) => Reply; done: string 
   concern: { done: "Sent.", run: (db, f) => db.rpc("raise_concern", { p_case: id(f), p_kind: s(f, "kind"), p_detail: s(f, "detail") }) },
   update_concern: { done: "Saved.", run: (db, f) => db.rpc("director_update_concern", { p_concern: s(f, "concern"), p_status: s(f, "decision"), p_resolution: s(f, "resolution") }) },
 };
+
+/** Saves what's in the report form, so a step never uses an older draft than the one on the screen. */
+function keepReport(db: Db, f: FormData) {
+  const sections = Object.fromEntries(["summary", "strengths", "developing", "inconclusive", "courses"].map((k) => [k, s(f, k)])) as Json;
+  return db.from("reports").update({ sections, updated_at: new Date().toISOString() }).eq("case_id", id(f));
+}
 
 /** A date and time typed in Pacific time (2026-12-01T10:00) as an exact moment. */
 function pacific(local: string) {
@@ -72,7 +80,8 @@ function explain(error: { code?: string; message: string }) {
 
 /** Runs a named step from a form. */
 export async function step(_prev: StepState, form: FormData): Promise<StepState> {
-  const def = steps[s(form, "step")];
+  // A button can name another step than its form (Save draft beside Release).
+  const def = steps[String(form.getAll("step").at(-1) ?? "")];
   if (!def) return { error: "Unknown step." };
   const { error } = await def.run(await createClient(), form);
   if (error) return { error: explain(error) };
@@ -88,10 +97,23 @@ async function write(run: (db: Db) => Reply, message = "Saved."): Promise<StepSt
   return { ok: true, message };
 }
 
+/** Updates the row, or adds it if it isn't there yet. (An upsert would also rewrite the key columns, which nobody may change.) */
+async function put(table: "questionnaire_responses" | "ratings" | "interview_notes" | "final_ratings", key: Record<string, string>, values: Record<string, Json>): Promise<StepState> {
+  const db = await createClient();
+  const { data, error } = await db.from(table).update(values as never).match(key).select("case_id");
+  if (error) return { error: explain(error) };
+  if (!data.length) {
+    const { error: added } = await db.from(table).insert({ ...key, ...values } as never);
+    if (added) return { error: explain(added) };
+  }
+  refresh();
+  return { ok: true, message: "Saved." };
+}
+
 export async function saveAnswers(_p: StepState, f: FormData): Promise<StepState> {
   const answers: Record<string, boolean> = {};
   for (const [k, v] of f.entries()) if (/^q\d+$/.test(k)) answers[k.slice(1)] = v === "yes";
-  return write((db) => db.from("questionnaire_responses").upsert({ case_id: id(f), answers }, { onConflict: "case_id" }));
+  return put("questionnaire_responses", { case_id: id(f) }, { answers });
 }
 
 export async function saveDocument(_p: StepState, f: FormData): Promise<StepState> {
@@ -130,10 +152,6 @@ export async function updateComment(_p: StepState, f: FormData): Promise<StepSta
   return write((db) => db.from("feedback_comments").update({ state: action === "dismiss" ? "dismissed" : "kept", ...(s(f, "body") ? { body: s(f, "body") } : {}) }).eq("id", s(f, "comment")), action === "dismiss" ? "Dismissed." : "Kept.");
 }
 
-export async function saveSummary(_p: StepState, f: FormData): Promise<StepState> {
-  return write((db) => db.from("feedback_rounds").update({ summary: s(f, "summary") }).eq("id", s(f, "round")), "Draft saved.");
-}
-
 export async function tickChecklist(_p: StepState, f: FormData): Promise<StepState> {
   const viewer = await getViewer();
   return write((db) => db.from("checklist_items").update({ state: s(f, "state"), note: s(f, "note") || null, checked_by: viewer!.id, checked_at: new Date().toISOString() }).eq("case_id", id(f)).eq("key", s(f, "key")));
@@ -143,7 +161,7 @@ const value = (f: FormData, k: string) => (["I", "S", "O"].includes(s(f, k)) ? s
 
 export async function saveRating(_p: StepState, f: FormData): Promise<StepState> {
   const viewer = await getViewer();
-  return write((db) => db.from("ratings").upsert({ case_id: id(f), assessor_id: viewer!.id, criterion_id: s(f, "criterion"), value_lower: value(f, "lower"), value_upper: value(f, "upper"), note: s(f, "note") }, { onConflict: "case_id,assessor_id,criterion_id" }));
+  return put("ratings", { case_id: id(f), assessor_id: viewer!.id, criterion_id: s(f, "criterion") }, { value_lower: value(f, "lower"), value_upper: value(f, "upper"), note: s(f, "note") });
 }
 
 export async function saveSheet(_p: StepState, f: FormData): Promise<StepState> {
@@ -163,16 +181,11 @@ export async function updateQuestion(_p: StepState, f: FormData): Promise<StepSt
 
 export async function saveNote(_p: StepState, f: FormData): Promise<StepState> {
   const viewer = await getViewer();
-  return write((db) => db.from("interview_notes").upsert({ case_id: id(f), assessor_id: viewer!.id, criterion_id: s(f, "criterion"), body: s(f, "body") }, { onConflict: "case_id,assessor_id,criterion_id" }));
+  return put("interview_notes", { case_id: id(f), assessor_id: viewer!.id, criterion_id: s(f, "criterion") }, { body: s(f, "body") });
 }
 
 export async function saveFinal(_p: StepState, f: FormData): Promise<StepState> {
-  return write((db) => db.from("final_ratings").upsert({ case_id: id(f), criterion_id: s(f, "criterion"), value_lower: value(f, "lower"), value_upper: value(f, "upper"), reason: s(f, "reason") }, { onConflict: "case_id,criterion_id" }));
-}
-
-export async function saveReport(_p: StepState, f: FormData): Promise<StepState> {
-  const sections = Object.fromEntries(["summary", "strengths", "developing", "inconclusive", "courses"].map((k) => [k, s(f, k)])) as Json;
-  return write((db) => db.from("reports").update({ sections, updated_at: new Date().toISOString() }).eq("case_id", id(f)), "Draft saved.");
+  return put("final_ratings", { case_id: id(f), criterion_id: s(f, "criterion") }, { value_lower: value(f, "lower"), value_upper: value(f, "upper"), reason: s(f, "reason") });
 }
 
 // --- admin ------------------------------------------------------------------
@@ -216,7 +229,7 @@ export async function loadSamples(_p: StepState, f: FormData): Promise<StepState
     const answers = Object.fromEntries((qs ?? []).map((q) => [q.position, !caseStudy.noAnswers.includes(q.position)]));
     const { data: has } = await db.from("documents").select("id").eq("case_id", id(f)).eq("kind", "resume").limit(1);
     if (!has?.length) await db.from("documents").insert({ case_id: id(f), kind: "resume", title: "Resume", content: caseStudy.resume });
-    return write((d) => d.from("questionnaire_responses").upsert({ case_id: id(f), answers }, { onConflict: "case_id" }), "Sample resume and answers added.");
+    return put("questionnaire_responses", { case_id: id(f) }, { answers });
   }
   const { data: existing } = await db.from("documents").select("kind, criterion_id, evidence_no").eq("case_id", id(f));
   const rows = (caseStudy.documents as { kind: string; title: string; content: string; code?: string; no?: string; description?: string }[])

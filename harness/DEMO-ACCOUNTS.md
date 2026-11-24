@@ -12,18 +12,18 @@ There are three ways in, locally and on https://plar.airl.ca:
 
 The platform has six roles. Advisors also book interviews (there is no separate coordinator role).
 
-| Who | Email | Role | Opens | What you'll see |
-|---|---|---|---|---|
-| Alex Morgan | `student@demo.test` | Student | Student workspace | Own case (feedback stage), 3 next steps, journey timeline |
-| Sam Patel | `advisor@demo.test` | Advisor | Advisor workspace | 9 students, reviews, checklist, welcome call and an interview booking task |
-| Maria Laurent | `advisor2@demo.test` | Advisor | Advisor workspace | 7 students, a different caseload, an interview reminder |
-| Jordan Rivera | `assessor@demo.test` | Assessor | Assessor workspace | Chair on 4 cases, writer on 2, interviews this week |
-| Kai Thompson | `writer@demo.test` | Assessor | Assessor workspace | Writer on 4 cases, chair on 2 |
-| Lee Chen | `manager@demo.test` | PLAR Manager | PLAR Manager workspace | Every case, approvals and assessor assignment |
-| Pat Okafor | `director@demo.test` | PLAR Director | PLAR Director workspace | Every case, the final decision on M. Wong |
-| Robin Admin | `admin@demo.test` | Admin | Admin workspace | Every case and profile, and the **Roles and access** page |
+| Who | Email | Role | What you'll see |
+|---|---|---|---|
+| Alex Morgan | `student@demo.test` | Student | The case study: asking for COMP 2681 and COMP 3541. Starts at the credit-room check |
+| Sam Patel | `advisor@demo.test` | Advisor | 23 students at every stage, and one waiting for an advisor |
+| Maria Laurent | `advisor2@demo.test` | Advisor | A different caseload of 14, with extension requests |
+| Jordan Rivera | `assessor@demo.test` | Assessor | Chair or writer on 13 cases: rating, interviews, reports |
+| Kai Thompson | `writer@demo.test` | Assessor | The other half of several pairs |
+| Lee Chen | `manager@demo.test` | PLAR Manager | Every case, approvals, assigning, reports, workload, insights |
+| Pat Okafor | `director@demo.test` | PLAR Director | Every case, decisions, concerns and an appeal, insights |
+| Robin Admin | `admin@demo.test` | Admin | People, roles, case status, AI settings and activity, workflow |
 
-The demo data also includes 15 more synthetic students (`…@students.demo.test`) who can't sign in, 16 cases across every stage, 70 journey events, 20 tasks and 4 interviews. Dates are relative to the day the seed was loaded.
+52 synthetic cases over three months. Other people in them can't sign in. Dates are relative to the day the seed was loaded. Signed in as Alex, **Fill with the case study** adds the sample answers and portfolio; the files to upload by hand are in `case-study/files/1-student`.
 
 ## Resetting the demo data
 

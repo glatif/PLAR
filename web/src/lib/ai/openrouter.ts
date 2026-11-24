@@ -4,7 +4,9 @@ import "server-only";
 // providers that don't keep or train on the data (data_collection: deny) and that support every parameter we
 // send, so the answer follows the JSON schema.
 
-const URL = "https://openrouter.ai/api/v1";
+// In development only, AI_TEST_URL points at the harness's stand-in (npm run mock-ai), so pages can be tested without
+// calling a model. Production ignores it.
+const URL = (process.env.NODE_ENV !== "production" && process.env.AI_TEST_URL) || "https://openrouter.ai/api/v1";
 
 export type AiAnswer = { output: unknown; model: string; tokensIn?: number; tokensOut?: number; cost?: number; ms: number };
 
@@ -38,7 +40,7 @@ export async function ask(opts: { model: string; effort: string; system: string;
     choices?: { finish_reason?: string; message?: { content?: string } }[];
     usage?: { prompt_tokens?: number; completion_tokens?: number; cost?: number };
   } | null;
-  if (!res.ok || body?.error) throw new Error(body?.error?.message ?? `The AI service answered ${res.status}`);
+  if (!res.ok || body?.error) throw new Error(explain(res.status, body?.error?.message));
   const choice = body?.choices?.[0];
   const text = choice?.message?.content ?? "";
   if (!text) throw new Error(choice?.finish_reason === "length" ? "The answer was cut off. Try a lower thinking level in AI settings." : "The AI service sent an empty answer");
@@ -49,6 +51,16 @@ export async function ask(opts: { model: string; effort: string; system: string;
     throw new Error("The AI's answer wasn't in the expected form. Run it again, or choose another model.");
   }
   return { output, model: body?.model ?? opts.model, tokensIn: body?.usage?.prompt_tokens, tokensOut: body?.usage?.completion_tokens, cost: body?.usage?.cost, ms: Date.now() - started };
+}
+
+/** The service's own error, in words a person can act on. Account details and amounts stay in the server log. */
+function explain(status: number, message = "") {
+  console.error(`AI service ${status}: ${message}`);
+  if (/budget|credit|insufficient|spend/i.test(message) || status === 402) return "The AI account has reached its spending limit. Ask an admin to raise it, or carry on without AI.";
+  if (status === 429) return "The AI service is busy. Try again in a minute.";
+  if (status === 401 || status === 403) return "The AI service refused the request. Ask an admin to check the AI key.";
+  if (status === 404 || /no endpoints|not found/i.test(message)) return "No provider that keeps data private offers this model right now. Ask an admin to choose another.";
+  return "The AI service couldn't answer. Try again, or carry on without AI.";
 }
 
 export type ModelOption = { id: string; name: string; context: number; input: number; output: number };

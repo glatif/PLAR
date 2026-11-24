@@ -4,14 +4,14 @@ import { cn } from "@/lib/cn";
 // Two series: tangerine and blue (checked for colour-blind separation). Ordered ratings: one tangerine ramp.
 
 const Tip = ({ children }: { children: React.ReactNode }) => (
-  <span role="tooltip" className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 -translate-x-1/2 whitespace-nowrap rounded-sm bg-label px-2.5 py-1.5 text-[12.5px] leading-[17px] text-white opacity-0 shadow-2 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">{children}</span>
+  <span role="tooltip" className="pointer-events-none absolute hidden bottom-full left-1/2 z-20 mb-2 -translate-x-1/2 whitespace-nowrap rounded-sm bg-label px-2.5 py-1.5 text-[12.5px] leading-[17px] text-white shadow-2 group-hover:block group-focus-visible:block">{children}</span>
 );
 
 export function TableView({ head, rows }: { head: string[]; rows: (string | number)[][] }) {
   return (
     <details className="mt-4 text-[13.5px]">
       <summary className="cursor-pointer text-label-2">Show as a table</summary>
-      <div className="mt-2 overflow-x-auto"><table className="w-full"><thead><tr className="border-b border-separator text-left text-label-2">{head.map((h, i) => <th key={h} className={cn("py-1.5 font-medium", i > 0 && "text-right")}>{h}</th>)}</tr></thead><tbody>{rows.map((r, i) => <tr key={i} className="border-b border-separator last:border-b-0">{r.map((v, j) => <td key={j} className={cn("py-1.5", j > 0 && "text-right tabular-nums")}>{v}</td>)}</tr>)}</tbody></table></div>
+      <div className="mt-2 relative overflow-x-auto"><table className="w-full"><thead><tr className="border-b border-separator text-left text-label-2">{head.map((h, i) => <th key={h} className={cn("py-1.5 font-medium", i > 0 && "text-right")}>{h}</th>)}</tr></thead><tbody>{rows.map((r, i) => <tr key={i} className="border-b border-separator last:border-b-0">{r.map((v, j) => <td key={j} className={cn("py-1.5", j > 0 && "text-right tabular-nums")}>{v}</td>)}</tr>)}</tbody></table></div>
     </details>
   );
 }
@@ -61,7 +61,7 @@ export function Columns({ rows, series }: { rows: { label: string; a: number; b:
           </ol>
         </div>
         <span />
-        <ol className="flex" aria-hidden>{rows.map((r, i) => <li key={r.label} className="flex-1 text-center text-[11px] text-label-2">{i % 2 === 0 || rows.length < 8 ? r.label : ""}</li>)}</ol>
+        <ol className="flex" aria-hidden>{rows.map((r, i) => <li key={r.label} className="relative h-4 flex-1 text-[11px] text-label-2">{i % 3 === 0 ? <span className="absolute left-1/2 -translate-x-1/2 whitespace-nowrap">{r.label}</span> : null}</li>)}</ol>
       </div>
       <TableView head={["Week of", ...series]} rows={rows.map((r) => [r.label, r.a, r.b])} />
     </>

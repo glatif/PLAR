@@ -188,7 +188,7 @@ export async function PortfolioPage({ viewer }: { viewer: Viewer }) {
   const ext = c.extensions[0];
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Student · My portfolio" title="My portfolio" lead={open ? "Write each part here, or upload a Word or PDF file and we'll read the text from it. Show what you learned, not only what you did." : c.stage === "feedback" ? "Your advisor is reading it, so it's locked for now." : "Your portfolio is submitted."} />
+      <PageHeader eyebrow="Student · My portfolio" title="My portfolio" lead={open ? "Write each part here, or upload a Word or PDF file and we'll read the text from it. Show what you learned, not only what you did." : c.stage === "feedback" ? (c.submitted_at ? "Your final portfolio is submitted. Your advisor is doing the last check." : "Your advisor is reading it, so it's locked for now.") : "Your portfolio is submitted."} />
 
       <Panel>
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -246,11 +246,11 @@ function docStatus(c: FullCase, d: Doc): [Tone, string] {
   const openComments = c.comments.filter((x) => x.document_id === d.id && !x.resolved && x.kind !== "encourage").length;
   if (d.locked) return ["neutral", "Locked"];
   if (openComments) return ["warning", plural(openComments, "comment") + " to act on"];
-  return answered(d) ? ["success", "Added"] : ["neutral", "Empty"];
+  return answered(d) ? ["success", "Added"] : d.kind === "evidence" && d.description ? ["info", "Described"] : ["neutral", "Empty"];
 }
 
 function KindPanel({ c, kind, open, required }: { c: FullCase; kind: string; open: boolean; required: boolean }) {
-  const docs = c.documents.filter((d) => d.kind === kind);
+  const docs = c.documents.filter((d) => d.kind === kind).sort((a, b) => Number(a.evidence_no ?? 0) - Number(b.evidence_no ?? 0));
   const info = kindInfo[kind];
   const row = (d: Doc) => {
     const [tone, label] = docStatus(c, d);
@@ -258,7 +258,7 @@ function KindPanel({ c, kind, open, required }: { c: FullCase; kind: string; ope
       <li key={d.id}>
         <Link href={`${base}/portfolio/${d.id}`} className="flex items-center gap-3 rounded-sm px-3 py-2.5 transition-colors hover:bg-surface-2">
           <FileFilled className="size-5 shrink-0 text-label-3" />
-          <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{d.evidence_no ? `${d.evidence_no}. ` : ""}{d.title}</span><span className="block truncate text-[13px] text-label-2">{d.file_name ?? `${words(d.content)} words`}{kind === "evidence" && d.description ? ` · ${d.description}` : ""}</span></span>
+          <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{d.evidence_no ? `${d.evidence_no}. ` : ""}{d.title}</span><span className="block truncate text-[13px] text-label-2">{[d.file_name ?? (d.content ? `${words(d.content)} words` : ""), kind === "evidence" ? d.description : ""].filter(Boolean).join(" · ") || "Nothing yet"}</span></span>
           <Badge tone={tone}>{label}</Badge>
         </Link>
       </li>
@@ -266,7 +266,7 @@ function KindPanel({ c, kind, open, required }: { c: FullCase; kind: string; ope
   };
   const add = (extra: Record<string, string> = {}) => `${base}/portfolio/new?${new URLSearchParams({ kind, ...extra })}`;
   return (
-    <Panel title={info.label} aside={required ? (docs.some(answered) ? <Badge tone="success" icon={<CheckCircleFilled />}>Started</Badge> : <Badge tone="warning">Needed</Badge>) : <Badge>Optional</Badge>}>
+    <Panel title={info.label} aside={required || kind === "reference" ? (docs.some(answered) ? <Badge tone="success" icon={<CheckCircleFilled />}>Started</Badge> : <Badge tone="warning">Needed</Badge>) : <Badge>Optional</Badge>}>
       <p className="-mt-2 mb-3 text-[14px] leading-[20px] text-label-2">{kind === "evidence" && c.pathway === "competency" ? "16 to 24 pieces, 30 at most. Say what each one is and why it's included." : info.about}</p>
       {kind === "demonstration" ? (
         <ul className="-mx-3">
@@ -281,7 +281,7 @@ function KindPanel({ c, kind, open, required }: { c: FullCase; kind: string; ope
       ) : docs.length ? <ul className="-mx-3">{docs.map(row)}</ul> : null}
       {open && (kind === "evidence" || kind === "reference" || (kind !== "demonstration" && !docs.length)) ? (
         <div className="mt-3 flex flex-wrap items-start gap-2">
-          <UploadButton fields={{ case: c.id, kind, title: kind === "evidence" || kind === "reference" ? "" : info.label, evidence_no: kind === "evidence" ? String(docs.length + 1) : undefined }} label={kind === "evidence" ? "Upload evidence" : "Upload a file"} />
+          <UploadButton fields={{ case: c.id, kind, title: kind === "evidence" || kind === "reference" ? "" : info.label}} label={kind === "evidence" ? "Upload evidence" : "Upload a file"} />
           <ButtonLink href={add()} variant="plain" size="sm" className="h-10 px-4 text-[14px]">{kind === "evidence" ? "Describe a piece" : "Write it here"}</ButtonLink>
         </div>
       ) : null}
