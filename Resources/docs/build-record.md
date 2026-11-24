@@ -36,11 +36,13 @@ What was built, and when. Dates and times are Pacific time. Each **Commit** is a
 | | Live site on PLAR's own Supabase | With the new address in place (added by Dr. Latif), the live site now uses PLAR's own database on the team's server, over HTTPS. Everything tested live. | Deployed |
 | | Identity checks protected | Photos, videos and ID details are now stored in PLAR's own database storage on the team's server, encrypted. The identity checks list shows only names and the AI's match percentage; everything else needs a password. Tested end to end on the live site. | Commit `61f911e` |
 | | Manual captures no longer flagged | A photo taken with the button counts the same as an automatic one: no "to check" count or "Manual" label. Only real problems are flagged (an unfinished head movement, or ID corners not found). | Commit `d6475b1` |
-| **Tue 24 Nov 2026** | The full flow, for every role | The whole journey works in the platform: credit-room check, readiness questionnaire and recommendation, fee and Statement of Authenticity, portfolio with file uploads, two feedback rounds, final checklist, approval and choice of assessors, private ratings, interview, agreed ratings, report, review, decision, release and the credit request. Each role has its own pages and sees only what its stage allows. 13 stages, 36 tables with access rules, 126 database tests. | Commit `COMMIT1` |
-| | AI help, with a person deciding | Eleven AI buttons for advisors, assessors, the manager and the director. Names, emails, phone numbers, student numbers, addresses and links are removed before anything is sent, only providers that don't keep or train on the data are used, and the exact text sent can be viewed. AI help with ratings is built but switched off. | Commit `COMMIT1` |
-| | AI settings for the admin | Swap the model for any other on OpenRouter, switch each AI button on or off, and see who used what and what it cost. A workflow page sets which role approves, assigns, reviews, decides and releases. | Commit `COMMIT1` |
-| | Case study | A synthetic self-taught web designer asking for credit for COMP 2681 and COMP 3541: resume, cover letter, responses to 13 learning outcomes, 18 pieces of evidence, the two course outlines and a Program Plan. An automated walkthrough runs it through every role in the real app. | Commit `COMMIT1` |
-| | Three months of synthetic activity | 52 cases at every stage, with messages, feedback, ratings, interviews, reports, decisions, concerns and an appeal, and insight charts for the manager and director. | Commit `COMMIT1` |
+| **Tue 24 Nov 2026** | The full flow, for every role | The whole journey works in the platform: credit-room check, readiness questionnaire and recommendation, fee and Statement of Authenticity, portfolio with file uploads, two feedback rounds, final checklist, approval and choice of assessors, private ratings, interview, agreed ratings, report, review, decision, release and the credit request. Each role has its own pages and sees only what its stage allows. 13 stages, 36 tables with access rules, 126 database tests. | Commit `adcb3bd` |
+| | AI help, with a person deciding | Eleven AI buttons for advisors, assessors, the manager and the director. Names, emails, phone numbers, student numbers, addresses and links are removed before anything is sent, only providers that don't keep or train on the data are used, and the exact text sent can be viewed. AI help with ratings is built but switched off. | Commit `adcb3bd` |
+| | AI settings for the admin | Swap the model for any other on OpenRouter, switch each AI button on or off, and see who used what and what it cost. A workflow page sets which role approves, assigns, reviews, decides and releases. | Commit `adcb3bd` |
+| | Case study | A synthetic self-taught web designer asking for credit for COMP 2681 and COMP 3541: resume, cover letter, responses to 13 learning outcomes, 18 pieces of evidence, the two course outlines and a Program Plan. An automated walkthrough runs it through every role in the real app. | Commit `adcb3bd` |
+| | Three months of synthetic activity | 52 cases at every stage, with messages, feedback, ratings, interviews, reports, decisions, concerns and an appeal, and insight charts for the manager and director. | Commit `adcb3bd` |
+| | New logo | The open-book logo replaces the old mark in the app, the design system and the timeline, with a matching favicon and app icons. | Commit `13a71f1` |
+| | Live, and checked as every role | Backed up, then live at plar.airl.ca. Every page opens on desktop and phone without errors, and the case study was walked from the first check to the credit being recorded. AI answers are still to be checked: the AI account reached its monthly spending limit. | Deployed |
 
 ## Thursday 19 November 2026 in brief
 
@@ -58,6 +60,8 @@ What was built, and when. Dates and times are Pacific time. Each **Commit** is a
 
 ## Still to do
 
+- **AI answers on the case study**, once the AI account has budget again (resets 1 December).
+- **Confirm with the department:** credit for named courses, AI on real student work, AI help with ratings, and the real readiness questions and standard comments.
 - **Off-server copy of the backups**, and a safe copy of the captures' encryption key.
 - **Sign-in for the lab.** `/verify` and `/testing` are open to anyone with the link until sign-in is added.
 - **Privacy note** for the start of the ID check (wording to come).
