@@ -39,7 +39,7 @@ for k, n in [("as3", "Morgan Ellis"), ("as4", "Tess Nakamura"), ("as5", "Rowan A
 NAME = {p["id"]: p["name"] for p in people}
 
 ASSESSORS = {
-    "jordan": (["Computing and web", "Business"], 5, "Mondays, Wednesdays and Fridays"), "kai": (["Computing and web", "Communication"], 5, "Tuesdays and Thursdays"),
+    "jordan": (["Computing and web", "Business"], 8, "Mondays, Wednesdays and Fridays"), "kai": (["Computing and web", "Communication"], 8, "Tuesdays and Thursdays"),
     "as3": (["Business", "Hospitality"], 4, "Weekday mornings"), "as4": (["Health and care", "Education"], 4, "Mondays and Tuesdays"), "as5": (["Community and social services", "Education"], 3, "Thursdays"),
     "as6": (["Business", "Accounting"], 4, "Wednesdays and Thursdays"), "as7": (["Trades and safety", "Logistics"], 3, "Weekday afternoons"), "as8": (["Arts and events", "Communication"], 4, "Fridays"),
 }

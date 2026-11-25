@@ -47,7 +47,7 @@ function Verdict({ tone, children }: { tone: Tone; children: ReactNode }) {
 }
 const Summary = ({ children }: { children: ReactNode }) => <p className="text-[15.5px] leading-[23px]">{children}</p>;
 
-export type Names = { criteria: Record<string, string>; people?: Record<string, string> };
+export type Names = { criteria: Record<string, string> };
 
 function Result({ feature, output, names }: { feature: FeatureKey; output: unknown; names: Names }) {
   const c = (code: string) => names.criteria[code] ?? code;
@@ -55,7 +55,7 @@ function Result({ feature, output, names }: { feature: FeatureKey; output: unkno
     case "credit_room": {
       const o = output as Outputs["credit_room"];
       return (<>
-        <div className="flex flex-wrap items-center gap-2"><Verdict tone={o.verdict === "room" ? "success" : o.verdict === "no_room" ? "danger" : "warning"}>{o.verdict === "room" ? "Room found" : o.verdict === "no_room" ? "No room found" : "Unclear"}</Verdict><span className="text-[14px] text-label-2">{o.room_lower} lower · {o.room_upper} upper</span></div>
+        <div className="flex flex-wrap items-center gap-2"><Verdict tone={o.verdict === "room" ? "success" : o.verdict === "no_room" ? "danger" : "warning"}>{o.verdict === "room" ? "Room found" : o.verdict === "no_room" ? "No room found" : "Unclear"}</Verdict></div>
         <Summary>{o.summary}</Summary>
         {o.courses.length ? <div><Heading>Course by course</Heading><ul className="space-y-2">{o.courses.map((k) => <li key={k.code} className="flex flex-col gap-1 text-[14.5px] leading-[21px] sm:flex-row sm:gap-3"><span className="flex shrink-0 items-start gap-2"><strong>{k.code}</strong><Badge tone={k.fit === "fits" ? "success" : k.fit === "check" ? "warning" : "danger"}>{{ fits: "Fits", check: "Check", already_counted: "Already counted", conflict: "Conflict" }[k.fit]}</Badge></span><span>{k.reason}</span></li>)}</ul></div> : null}
         <Flags title="Missing" items={o.missing} /><Bullets title="Watch for" items={o.concerns} /><Bullets title="Worth asking" items={o.questions} />
@@ -82,7 +82,7 @@ function Result({ feature, output, names }: { feature: FeatureKey; output: unkno
       return (<>
         <Verdict tone={o.ready === "ready" ? "success" : o.ready === "check" ? "warning" : "danger"}>{{ ready: "Looks complete", check: "Check first", not_ready: "Not ready" }[o.ready]}</Verdict>
         <Summary>{o.summary}</Summary><Flags title="Relevant to the decision" items={o.flags} />
-        {o.assessors.length ? <div><Heading>Assessor fit</Heading><ul className="space-y-2">{[...o.assessors].sort((a, b) => ["strong", "possible", "weak"].indexOf(a.fit) - ["strong", "possible", "weak"].indexOf(b.fit)).map((a) => <li key={a.name} className="flex flex-col gap-1 text-[14.5px] leading-[21px] sm:flex-row sm:gap-3"><span className="flex shrink-0 items-start gap-2"><strong>{names.people?.[a.name.replace(/^Assessor\s+/i, "")] ?? a.name}</strong><Badge tone={a.fit === "strong" ? "success" : a.fit === "possible" ? "info" : "neutral"}>{a.fit}</Badge></span><span>{a.reason}</span></li>)}</ul></div> : null}
+        {o.assessors.length ? <div><Heading>Assessor fit</Heading><ul className="space-y-2">{[...o.assessors].sort((a, b) => ["strong", "possible", "weak"].indexOf(a.fit) - ["strong", "possible", "weak"].indexOf(b.fit)).map((a) => <li key={a.name} className="flex flex-col gap-1 text-[14.5px] leading-[21px] sm:flex-row sm:gap-3"><span className="flex shrink-0 items-start gap-2"><strong>{a.name}</strong><Badge tone={a.fit === "strong" ? "success" : a.fit === "possible" ? "info" : "neutral"}>{a.fit}</Badge></span><span>{a.reason}</span></li>)}</ul></div> : null}
       </>);
     }
     case "evidence_map": {

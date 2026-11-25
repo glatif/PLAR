@@ -1,0 +1,1018 @@
+{
+    "case": "PLAR-2026-101",
+    "stage": "closed",
+    "ai_runs": [
+        {
+            "at": "2026-11-25T19:14:07.943054+00:00",
+            "error": null,
+            "model": "google/gemini-4-hydrogen",
+            "answer": {
+                "courses": [
+                    {
+                        "fit": "fits",
+                        "code": "COMP 2681",
+                        "reason": "In the plan as a required course, status is remaining, and recommended course COMP 1131 is completed with a B+."
+                    },
+                    {
+                        "fit": "check",
+                        "code": "COMP 3541",
+                        "reason": "In the plan as a required course and status is remaining, but recommended course COMP 2231 is still in progress."
+                    }
+                ],
+                "missing": [
+                    {
+                        "why": "The material does not state whether the Bachelor of Computing Science has a cap on PLAR credits or upper-level residency requirements.",
+                        "item": "Program PLAR and residency rules",
+                        "importance": "medium"
+                    }
+                ],
+                "summary": "Both COMP 2681 (3 credits, lower) and COMP 3541 (3 credits, upper) are required courses that are still remaining in the student's Bachelor of Computing Science plan.",
+                "verdict": "room",
+                "concerns": [
+                    "COMP 2231 (recommended before COMP 3541) is currently in progress and not yet completed.",
+                    "COMP 3611 (Database Systems) is still remaining and may overlap with the MySQL database outcomes in COMP 3541.",
+                    "COMP 3451 (Human-Computer Interaction Design) is still remaining and may overlap with the web design and interface outcomes."
+                ],
+                "questions": [
+                    "Can COMP 3541 be credited via PLAR while recommended course COMP 2231 is still in progress?",
+                    "Are there any PLAR credit limits or residency requirements in the Bachelor of Computing Science?"
+                ],
+                "room_lower": 6,
+                "room_upper": 6
+            },
+            "marked": "used",
+            "masked": 0,
+            "status": "done",
+            "feature": "credit_room",
+            "seconds": 8.8,
+            "cost_usd": 0.013118,
+            "tokens_in": 2155,
+            "tokens_out": 1318,
+            "characters_sent": 4425
+        },
+        {
+            "at": "2026-11-25T19:14:31.353382+00:00",
+            "error": null,
+            "model": "google/gemini-4-hydrogen",
+            "answer": {
+                "gaps": [
+                    {
+                        "why": "The resume does not mention building applications that \"update without reloading the page\" or use asynchronous communication.",
+                        "item": "Asynchronous communication (COMP 3541-9)",
+                        "importance": "high"
+                    },
+                    {
+                        "why": "The resume lists tools and duties, but the portfolio will need to show \"the principles behind what you do\" and how they solved design and programming challenges.",
+                        "item": "Evidence of reflection and principles",
+                        "importance": "high"
+                    },
+                    {
+                        "why": "There is a four-month gap between freelance work ending in May 2021 and starting at Mapleframe Labs Inc. in October 2021.",
+                        "item": "Unexplained period (June 2021 to September 2021)",
+                        "importance": "low"
+                    },
+                    {
+                        "why": "They answered \"no\" to reading a chart or table, building a forecast or model, and \"Have you kept learning after something went wrong?\"",
+                        "item": "Readiness gaps in C5 and C7",
+                        "importance": "low"
+                    }
+                ],
+                "summary": "The student has relevant work and self-directed learning in HTML, CSS, JavaScript, PHP, and MySQL, alongside strong readiness scores. They can proceed with building a course-based portfolio, provided they include reflection on principles and address a few specific gaps.",
+                "strengths": [
+                    "Self-directed learning in \"HTML, CSS and JavaScript\" and \"PHP and MySQL, by building a booking site\" shows initiative outside formal classes.",
+                    "Current role as senior web designer involves work in \"PHP (Laravel), MySQL, HTML, CSS and JavaScript\" plus code reviews and accessibility checks.",
+                    "Readiness answers are strong across most areas, with 3/3 in both lower and upper levels for C1, C2, C3, C4, C6, and C8."
+                ],
+                "confidence": "medium",
+                "draft_note": "You have a solid background in web design and programming from your work, volunteer projects, and self-directed study, and you are ready to start building your course-based portfolio. As you put your portfolio together, focus on explaining the principles behind your work and how you solved specific design or technical problems, rather than just listing what you built. Be sure to include clear examples of applications that update without reloading the page, as this is a key requirement for COMP 3541 that does not appear in your resume. You will also want to briefly note what you were doing between June and September 2021. Please reach out if you would like to discuss what evidence to include before you submit.",
+                "suggestion": "proceed"
+            },
+            "marked": "used",
+            "masked": 7,
+            "status": "done",
+            "feature": "recommendation",
+            "seconds": 12.6,
+            "cost_usd": 0.020355,
+            "tokens_in": 3505,
+            "tokens_out": 2013,
+            "characters_sent": 9581
+        },
+        {
+            "at": "2026-11-25T19:15:43.621702+00:00",
+            "error": null,
+            "model": "google/gemini-4-hydrogen",
+            "answer": {
+                "missing": [
+                    {
+                        "why": "The cover letter ends with Alex Morgan and does not include the student number.",
+                        "item": "Student number in cover letter",
+                        "importance": "medium"
+                    },
+                    {
+                        "why": "The response for 3541-2 is very short and does not explain how to distinguish related web technologies or when each one fits.",
+                        "item": "Full demonstration of learning for 3541-2",
+                        "importance": "high"
+                    },
+                    {
+                        "why": "No evidence in the evidence list is mapped to outcome 3541-2.",
+                        "item": "Evidence for 3541-2",
+                        "importance": "high"
+                    },
+                    {
+                        "why": "Evidence 10 in the evidence list describes the measurements but does not state why it is included.",
+                        "item": "Reason for including Evidence 10",
+                        "importance": "medium"
+                    }
+                ],
+                "comments": [
+                    {
+                        "body": "Please add your student number to the cover letter so it can be matched to your file.",
+                        "kind": "missing",
+                        "quote": "",
+                        "criterion_code": ""
+                    },
+                    {
+                        "body": "I'd encourage you to keep this focus on decisions, mistakes and changes in practice throughout your portfolio.",
+                        "kind": "encourage",
+                        "quote": "I am asking because I can show the learning behind each outcome: how I decide, what went wrong, and what I now do differently.",
+                        "criterion_code": ""
+                    },
+                    {
+                        "body": "I'd encourage you to expand this section by comparing related technologies and explaining when one fits better than another. What criteria do you use when choosing between frameworks or languages?",
+                        "kind": "develop",
+                        "quote": "I choose based on the project.",
+                        "criterion_code": "3541-2"
+                    },
+                    {
+                        "body": "This outcome does not currently link to any supporting evidence. Please add at least one piece of evidence that shows you comparing and choosing web technologies.",
+                        "kind": "missing",
+                        "quote": "",
+                        "criterion_code": "3541-2"
+                    },
+                    {
+                        "body": "I'd encourage you to keep using specific examples like this that show trade-offs in database design.",
+                        "kind": "encourage",
+                        "quote": "A combined index on space and start time brought it under a tenth of a second, but made writes slightly slower",
+                        "criterion_code": "3541-5"
+                    },
+                    {
+                        "body": "I'd encourage you to continue connecting your technical choices to how assistive technology users experience the page.",
+                        "kind": "encourage",
+                        "quote": "In code review I now ask two questions: what happens if this runs twice, and what does the person hear?",
+                        "criterion_code": "2681-3"
+                    },
+                    {
+                        "body": "I'd encourage you to keep reflecting on what you would change in future projects, as this shows how your process has grown.",
+                        "kind": "encourage",
+                        "quote": "If I did it again I would agree on how we would measure success before starting.",
+                        "criterion_code": "2681-4"
+                    },
+                    {
+                        "body": "I'd encourage you to keep highlighting the principles you use to reason about client-server boundaries.",
+                        "kind": "encourage",
+                        "quote": "what if this is late, missing, repeated or hostile?",
+                        "criterion_code": "3541-1"
+                    },
+                    {
+                        "body": "You mention setting a two-second performance budget on a mid-range phone. What did you understand afterwards about balancing newer browser features against performance?",
+                        "kind": "develop",
+                        "quote": "When a feature breaks the budget I look for the older, simpler way first (Evidence 10).",
+                        "criterion_code": "3541-3"
+                    },
+                    {
+                        "body": "I'd encourage you to keep explaining how your underlying knowledge of PHP helps you debug framework behaviour.",
+                        "kind": "encourage",
+                        "quote": "Knowing plain PHP first means I can see what the framework is doing.",
+                        "criterion_code": "3541-4"
+                    },
+                    {
+                        "body": "I'd encourage you to say a little more about what you learned from fixing that search box. How did you verify that the new query was safe from injection?",
+                        "kind": "develop",
+                        "quote": "I found one place in our older code that did this in a search box and replaced it with the query builder.",
+                        "criterion_code": "3541-6"
+                    },
+                    {
+                        "body": "I'd encourage you to keep drawing out general design lessons like this from the bugs you have fixed.",
+                        "kind": "encourage",
+                        "quote": "The lesson was that a rule that depends on remembering will be forgotten.",
+                        "criterion_code": "3541-8"
+                    },
+                    {
+                        "body": "I'd encourage you to keep showing how you use evidence and user needs to resolve design trade-offs.",
+                        "kind": "encourage",
+                        "quote": "most design disagreements are really about different users, so I bring the users into the room.",
+                        "criterion_code": "2681-1"
+                    },
+                    {
+                        "body": "Evidence 10 does not include a sentence explaining why you included it. Please add a brief note on what this audit demonstrates for outcome 3541-3.",
+                        "kind": "missing",
+                        "quote": "Before and after measurements of the calendar on three phones.",
+                        "criterion_code": ""
+                    }
+                ],
+                "summary_draft": "Thank you for submitting your detailed portfolio for COMP 2681 and COMP 3541. Across most of the outcomes, you have clearly explained the principles behind your work, the mistakes you learned from, and how you apply those lessons in new situations. To complete the portfolio for assessment, please expand your response for outcome 3541-2 with more detail and supporting evidence. Please also add your student number to the cover letter and include a brief reason for including Evidence 10 in the evidence list. Once these items are updated, your portfolio will be ready for the next stage."
+            },
+            "marked": "used",
+            "masked": 8,
+            "status": "done",
+            "feature": "feedback",
+            "seconds": 22.0,
+            "cost_usd": 0.036230,
+            "tokens_in": 7398,
+            "tokens_out": 3351,
+            "characters_sent": 26731
+        },
+        {
+            "at": "2026-11-25T19:16:24.147859+00:00",
+            "error": null,
+            "model": "google/gemini-4-hydrogen",
+            "answer": {
+                "missing": [
+                    {
+                        "why": "The cover letter does not include [STUDENT NUMBER] for file matching.",
+                        "item": "Student number in cover letter",
+                        "importance": "high"
+                    },
+                    {
+                        "why": "The response for 3541-2 is very short and does not yet compare related technologies or explain selection criteria.",
+                        "item": "Outcome 3541-2 explanation",
+                        "importance": "high"
+                    },
+                    {
+                        "why": "Outcome 3541-2 does not link to any supporting evidence.",
+                        "item": "Outcome 3541-2 evidence",
+                        "importance": "high"
+                    },
+                    {
+                        "why": "Evidence 10 in the evidence list does not state why it is included.",
+                        "item": "Reason for Evidence 10",
+                        "importance": "medium"
+                    }
+                ],
+                "comments": [
+                    {
+                        "body": "I'd encourage you to add your student number to the cover letter so it can be matched to your file.",
+                        "kind": "missing",
+                        "quote": "",
+                        "criterion_code": ""
+                    },
+                    {
+                        "body": "I'd encourage you to expand this section by comparing related technologies and explaining when one fits better than another. What criteria do you use when choosing between frameworks or languages?",
+                        "kind": "develop",
+                        "quote": "I choose based on the project.",
+                        "criterion_code": "3541-2"
+                    },
+                    {
+                        "body": "This outcome still does not link to any supporting evidence. I'd encourage you to add at least one piece of evidence that shows you comparing and choosing web technologies.",
+                        "kind": "missing",
+                        "quote": "",
+                        "criterion_code": "3541-2"
+                    },
+                    {
+                        "body": "I'd encourage you to add a short sentence to Evidence 10 explaining why you included it and what it shows about your learning.",
+                        "kind": "missing",
+                        "quote": "Before and after measurements of the calendar on three phones.",
+                        "criterion_code": ""
+                    },
+                    {
+                        "body": "I'd encourage you to say a little more about what you understood afterwards about how binding values protects against injection.",
+                        "kind": "develop",
+                        "quote": "I found one place in our older code that did this in a search box and replaced it with the query builder.",
+                        "criterion_code": "3541-6"
+                    },
+                    {
+                        "body": "I'd encourage you to keep this focus on the principles you use and how you apply them in your work with others.",
+                        "kind": "encourage",
+                        "quote": "what if this is late, missing, repeated or hostile?",
+                        "criterion_code": "3541-1"
+                    }
+                ],
+                "summary_draft": "Thank you for submitting your second-round portfolio. Most of your outcomes now show clear reflection on your decisions, mistakes, and changes in practice. A few items from the earlier round are still unresolved and need your attention before the portfolio is ready for assessment. Please add your student number to the cover letter, expand your response for 3541-2 with a comparison of technologies and supporting evidence, and add a brief reason for including Evidence 10 in your evidence list. Once these updates are in place, your portfolio will be ready for the next step."
+            },
+            "marked": "used",
+            "masked": 8,
+            "status": "done",
+            "feature": "feedback",
+            "seconds": 14.6,
+            "cost_usd": 0.028457,
+            "tokens_in": 7521,
+            "tokens_out": 2290,
+            "characters_sent": 27311
+        },
+        {
+            "at": "2026-11-25T19:16:50.059268+00:00",
+            "error": null,
+            "model": "google/gemini-4-hydrogen",
+            "answer": {
+                "items": [
+                    {
+                        "key": "cover",
+                        "note": "The cover letter is addressed, dated November 2026, and states the credit request for COMP 2681 and COMP 3541, but does not include the student number.",
+                        "state": "issue"
+                    },
+                    {
+                        "key": "resume",
+                        "note": "The resume is dated, in reverse chronological order, and splits education into credits applied and credits not applied.",
+                        "state": "ok"
+                    },
+                    {
+                        "key": "complete",
+                        "note": "All 13 learning outcomes (2681-1 to 2681-4 and 3541-1 to 3541-9) are answered.",
+                        "state": "ok"
+                    },
+                    {
+                        "key": "learning",
+                        "note": "The writing demonstrates learning, reflection, and principles applied to new situations rather than only listing experience.",
+                        "state": "ok"
+                    },
+                    {
+                        "key": "evidence_count",
+                        "note": "The portfolio lists 18 pieces of evidence, which is within the 16 to 24 range.",
+                        "state": "ok"
+                    },
+                    {
+                        "key": "evidence_why",
+                        "note": "Evidence 10 states what it is but does not state why it is included, unlike the other 17 pieces.",
+                        "state": "issue"
+                    },
+                    {
+                        "key": "reference",
+                        "note": "One reference letter from a manager dated October 2026 is noted as on file, but there is no indication of whether it was verified by the advisor.",
+                        "state": "unclear"
+                    },
+                    {
+                        "key": "double",
+                        "note": "Nothing already counted for credit in the program plan is used again for this PLAR request.",
+                        "state": "ok"
+                    },
+                    {
+                        "key": "format",
+                        "note": "Page numbers and active links cannot be verified from the provided text.",
+                        "state": "unclear"
+                    }
+                ],
+                "summary": "The portfolio answers all 13 learning outcomes with reflective writing and 18 pieces of evidence, but has issues with the cover letter missing the student number, Evidence 10 missing a reason for inclusion, and unclear reference verification and formatting."
+            },
+            "marked": null,
+            "masked": 8,
+            "status": "done",
+            "feature": "checklist",
+            "seconds": 11.0,
+            "cost_usd": 0.024077,
+            "tokens_in": 7696,
+            "tokens_out": 1671,
+            "characters_sent": 29311
+        },
+        {
+            "at": "2026-11-25T19:17:33.881322+00:00",
+            "error": null,
+            "model": "google/gemini-4-hydrogen",
+            "answer": {
+                "flags": [
+                    {
+                        "why": "Outcome [3541-2] Tell web technologies apart links to no evidence and only states 'I choose based on the project.' An unresolved advisor comment asks the student to expand this section and add at least one piece of supporting evidence.",
+                        "item": "Outcome 3541-2 missing evidence and depth",
+                        "importance": "high"
+                    },
+                    {
+                        "why": "The advisor checklist marks the cover letter student number as 'ok', but the cover letter has no student number and an unresolved advisor comment asks the student to add it.",
+                        "item": "Cover letter missing student number",
+                        "importance": "medium"
+                    },
+                    {
+                        "why": "The advisor checklist states every piece of evidence says why it is included, but Evidence 10 only says 'Before and after measurements of the calendar on three phones.'",
+                        "item": "Evidence 10 missing reason for inclusion",
+                        "importance": "low"
+                    },
+                    {
+                        "why": "An unresolved advisor comment encourages the student to 'keep this focus on decisions, mistakes and changes in practice throughout your portfolio.'",
+                        "item": "Unresolved general advisor comment",
+                        "importance": "low"
+                    }
+                ],
+                "ready": "check",
+                "summary": "The portfolio for COMP 2681 and COMP 3541 is largely complete with 18 pieces of evidence and reflective writing on decisions and mistakes, but it has unresolved advisor comments, a missing student number on the cover letter, and no evidence linked to outcome 3541-2.",
+                "assessors": [
+                    {
+                        "fit": "possible",
+                        "name": "Assessor 00000000",
+                        "reason": "Has Computing and web expertise, but is over capacity at 6 of 5 cases (available Mondays, Wednesdays and Fridays)."
+                    },
+                    {
+                        "fit": "possible",
+                        "name": "Assessor 00000000",
+                        "reason": "Has Computing and web expertise, but is over capacity at 6 of 5 cases (available Tuesdays and Thursdays)."
+                    },
+                    {
+                        "fit": "weak",
+                        "name": "Assessor e817fdc2",
+                        "reason": "Has capacity at 1 of 4 cases, but expertise is Business and Hospitality rather than Computing and web."
+                    },
+                    {
+                        "fit": "weak",
+                        "name": "Assessor cd306178",
+                        "reason": "Has capacity at 1 of 4 cases, but expertise is Health and care and Education rather than Computing and web."
+                    },
+                    {
+                        "fit": "weak",
+                        "name": "Assessor f80e3569",
+                        "reason": "Has capacity at 1 of 3 cases, but expertise is Community and social services and Education rather than Computing and web."
+                    },
+                    {
+                        "fit": "weak",
+                        "name": "Assessor bd19abfa",
+                        "reason": "At 3 of 4 cases, and expertise is Business and Accounting rather than Computing and web."
+                    },
+                    {
+                        "fit": "weak",
+                        "name": "Assessor 2e96caa3",
+                        "reason": "Has capacity at 0 of 3 cases, but expertise is Trades and safety and Logistics rather than Computing and web."
+                    },
+                    {
+                        "fit": "weak",
+                        "name": "Assessor d7916b9d",
+                        "reason": "Has capacity at 2 of 4 cases, but expertise is Arts and events and Communication rather than Computing and web."
+                    }
+                ]
+            },
+            "marked": null,
+            "masked": 8,
+            "status": "done",
+            "feature": "approval",
+            "seconds": 14.4,
+            "cost_usd": 0.028043,
+            "tokens_in": 7875,
+            "tokens_out": 2164,
+            "characters_sent": 29053
+        },
+        {
+            "at": "2026-11-25T19:18:09.10891+00:00",
+            "error": null,
+            "model": "google/gemini-4-hydrogen",
+            "answer": {
+                "notes": [
+                    "3541-2 has no supporting evidence items listed and only a brief two-paragraph statement.",
+                    "Evidence 16 (reference letter) is listed as on file, but its text is not included in the material.",
+                    "Several evidence items (such as Evidence 2, 5, 9, 12, 13, 16, 17, 18) are cited across both COMP 2681 and COMP 3541 outcomes."
+                ],
+                "criteria": [
+                    {
+                        "gap": "",
+                        "code": "2681-1",
+                        "points": [
+                            {
+                                "quote": "treat a page as something that has to survive conditions I do not control: screen size, connection, eyesight, language and patience.",
+                                "where": "Demonstration of Learning [2681-1]"
+                            },
+                            {
+                                "quote": "I check that the page makes sense with no style sheet at all, then add layout, then decoration.",
+                                "where": "Demonstration of Learning [2681-1]"
+                            },
+                            {
+                                "quote": "Who is in a hurry here, and what is the one thing they came for?",
+                                "where": "Evidence 1"
+                            }
+                        ],
+                        "coverage": "clear"
+                    },
+                    {
+                        "gap": "",
+                        "code": "2681-2",
+                        "points": [
+                            {
+                                "quote": "name things by purpose, keep spacing and colour as variables, and separate layout from decoration.",
+                                "where": "Demonstration of Learning [2681-2]"
+                            },
+                            {
+                                "quote": "Maintaining it taught me that a static page is finished when someone else can change it safely.",
+                                "where": "Demonstration of Learning [2681-2]"
+                            },
+                            {
+                                "quote": "Results from my checks of the food bank pages in May 2026.",
+                                "where": "Evidence 4"
+                            }
+                        ],
+                        "coverage": "clear"
+                    },
+                    {
+                        "gap": "",
+                        "code": "2681-3",
+                        "points": [
+                            {
+                                "quote": "keep one source of information and redraw from it, to listen for events on a parent element",
+                                "where": "Demonstration of Learning [2681-3]"
+                            },
+                            {
+                                "quote": "When a section updates, I move focus or announce the change",
+                                "where": "Demonstration of Learning [2681-3]"
+                            },
+                            {
+                                "quote": "The calculator I wrote in 2023, with comments.",
+                                "where": "Evidence 5"
+                            }
+                        ],
+                        "coverage": "clear"
+                    },
+                    {
+                        "gap": "",
+                        "code": "2681-4",
+                        "points": [
+                            {
+                                "quote": "the rebuild of the Riverdale Sample Food Bank's volunteer pages, which I planned, designed, built and handed over",
+                                "where": "Demonstration of Learning [2681-4]"
+                            },
+                            {
+                                "quote": "wrote a one-page brief, sketched three layouts, and tested the sketches with five volunteers on paper.",
+                                "where": "Demonstration of Learning [2681-4]"
+                            },
+                            {
+                                "quote": "The brief, three sketches, test notes and the two-page guide from 2022.",
+                                "where": "Evidence 7"
+                            }
+                        ],
+                        "coverage": "clear"
+                    },
+                    {
+                        "gap": "",
+                        "code": "3541-1",
+                        "points": [
+                            {
+                                "quote": "the client that shows and collects, the server that decides, the database that remembers, and the protocol between them",
+                                "where": "Demonstration of Learning [3541-1]"
+                            },
+                            {
+                                "quote": "ask, at each border, what if this is late, missing, repeated or hostile?",
+                                "where": "Demonstration of Learning [3541-1]"
+                            },
+                            {
+                                "quote": "My incident note from September 2023 and the code for the one-time key.",
+                                "where": "Evidence 8"
+                            }
+                        ],
+                        "coverage": "clear"
+                    },
+                    {
+                        "gap": "Only gives a brief summary; does not explain when each technology fits or provide supporting evidence.",
+                        "code": "3541-2",
+                        "points": [
+                            {
+                                "quote": "HTML gives structure, CSS gives style and JavaScript gives behaviour. PHP runs on the server and JavaScript usually runs in the browser.",
+                                "where": "Demonstration of Learning [3541-2]"
+                            },
+                            {
+                                "quote": "At work we use Laravel, which is a framework for PHP, and I have also tried other frameworks for small things.",
+                                "where": "Demonstration of Learning [3541-2]"
+                            }
+                        ],
+                        "coverage": "partial"
+                    },
+                    {
+                        "gap": "",
+                        "code": "3541-3",
+                        "points": [
+                            {
+                                "quote": "CSS grid areas that rearrange for narrow screens without changing the order a screen reader follows, container queries",
+                                "where": "Demonstration of Learning [3541-3]"
+                            },
+                            {
+                                "quote": "In HTML I use the dialog element and native form validation",
+                                "where": "Demonstration of Learning [3541-3]"
+                            },
+                            {
+                                "quote": "In JavaScript I use modules, async functions, and an observer to load images only when needed.",
+                                "where": "Demonstration of Learning [3541-3]"
+                            }
+                        ],
+                        "coverage": "clear"
+                    },
+                    {
+                        "gap": "",
+                        "code": "3541-4",
+                        "points": [
+                            {
+                                "quote": "separated deciding from showing, and wrote functions that take values and return values so I could test them without a browser.",
+                                "where": "Demonstration of Learning [3541-4]"
+                            },
+                            {
+                                "quote": "password hashing, regenerating the session at login, and limiting attempts",
+                                "where": "Demonstration of Learning [3541-4]"
+                            },
+                            {
+                                "quote": "A Laravel module I wrote in 2025 with its tests and review comments.",
+                                "where": "Evidence 12"
+                            }
+                        ],
+                        "coverage": "clear"
+                    },
+                    {
+                        "gap": "",
+                        "code": "3541-5",
+                        "points": [
+                            {
+                                "quote": "taught me normalisation in a way a definition had not: each fact should live in one place.",
+                                "where": "Demonstration of Learning [3541-5]"
+                            },
+                            {
+                                "quote": "members, spaces, bookings and payments with foreign keys, and a unique rule that stops two active bookings",
+                                "where": "Demonstration of Learning [3541-5]"
+                            },
+                            {
+                                "quote": "A combined index on space and start time brought it under a tenth of a second, but made writes slightly slower",
+                                "where": "Demonstration of Learning [3541-5]"
+                            }
+                        ],
+                        "coverage": "clear"
+                    },
+                    {
+                        "gap": "",
+                        "code": "3541-6",
+                        "points": [
+                            {
+                                "quote": "define models and relations, eager-load related rows to avoid repeated queries, and write migrations",
+                                "where": "Demonstration of Learning [3541-6]"
+                            },
+                            {
+                                "quote": "The mapper protects me from injection by binding values for me, and I know not to build queries by joining strings.",
+                                "where": "Demonstration of Learning [3541-6]"
+                            },
+                            {
+                                "quote": "Included because it shows PHP working with MySQL inside a transaction.",
+                                "where": "Evidence 12"
+                            }
+                        ],
+                        "coverage": "clear"
+                    },
+                    {
+                        "gap": "",
+                        "code": "3541-7",
+                        "points": [
+                            {
+                                "quote": "see static and interactive as two ends of one scale, and choose the least that will do the job.",
+                                "where": "Demonstration of Learning [3541-7]"
+                            },
+                            {
+                                "quote": "For interactive work I plan states first, including empty, loading, failed and finished",
+                                "where": "Demonstration of Learning [3541-7]"
+                            },
+                            {
+                                "quote": "Included because they show me choosing the least technology that does the job, with reasons.",
+                                "where": "Evidence 2"
+                            }
+                        ],
+                        "coverage": "clear"
+                    },
+                    {
+                        "gap": "",
+                        "code": "3541-8",
+                        "points": [
+                            {
+                                "quote": "led its move to a model, view and controller structure over eight months.",
+                                "where": "Demonstration of Learning [3541-8]"
+                            },
+                            {
+                                "quote": "moved the rule into one place that every query passes through, and wrote a test that fails if a new table is missing it.",
+                                "where": "Demonstration of Learning [3541-8]"
+                            },
+                            {
+                                "quote": "Seven decisions from 2023 to 2025, with the options we rejected.",
+                                "where": "Evidence 14"
+                            }
+                        ],
+                        "coverage": "clear"
+                    },
+                    {
+                        "gap": "",
+                        "code": "3541-9",
+                        "points": [
+                            {
+                                "quote": "cancel the earlier request and to check that an answer still matches the current question before drawing it.",
+                                "where": "Demonstration of Learning [3541-9]"
+                            },
+                            {
+                                "quote": "return only the data needed, with an honest status code, and check permission again",
+                                "where": "Demonstration of Learning [3541-9]"
+                            },
+                            {
+                                "quote": "The request handling code and timings from 2025.",
+                                "where": "Evidence 15"
+                            }
+                        ],
+                        "coverage": "clear"
+                    }
+                ]
+            },
+            "marked": null,
+            "masked": 8,
+            "status": "done",
+            "feature": "evidence_map",
+            "seconds": 27.7,
+            "cost_usd": 0.045926,
+            "tokens_in": 7647,
+            "tokens_out": 4594,
+            "characters_sent": 28482
+        },
+        {
+            "at": "2026-11-25T19:18:58.465835+00:00",
+            "error": null,
+            "model": "google/gemini-4-hydrogen",
+            "answer": {
+                "questions": [
+                    {
+                        "why": "Helps the assessor see whether they can compare related web technologies and justify why one fits a specific situation, rather than just listing tools.",
+                        "body": "You mentioned using Laravel at work and trying other frameworks for small things. Can you walk me through a specific project where you had to choose between different web technologies, and explain what made one fit better than the others?",
+                        "criterion_code": "3541-2"
+                    },
+                    {
+                        "why": "Helps the assessor find out how they weigh client-side versus server-side technologies and what factors they use to decide where logic belongs.",
+                        "body": "What would you do if a client asked for a new feature that could be built either in the browser with JavaScript or on the server with PHP?",
+                        "criterion_code": "3541-2"
+                    },
+                    {
+                        "why": "Helps the assessor check whether they understand how SQL injection happens and how parameterized queries or query builders prevent it.",
+                        "body": "In your portfolio you mentioned replacing a search box query that joined strings with the query builder. Can you describe what was happening in that older code and how you changed it?",
+                        "criterion_code": "3541-6"
+                    },
+                    {
+                        "why": "Helps the assessor see if they understand how PHP connects to MySQL, handles transactions, and ensures data safety without relying on a framework.",
+                        "body": "What would you do if you needed to write a PHP script to update several related MySQL tables at once, without using Laravel's object-relational mapper?",
+                        "criterion_code": "3541-6"
+                    }
+                ]
+            },
+            "marked": null,
+            "masked": 8,
+            "status": "done",
+            "feature": "questions",
+            "seconds": 8.0,
+            "cost_usd": 0.020360,
+            "tokens_in": 7323,
+            "tokens_out": 1250,
+            "characters_sent": 27934
+        },
+        {
+            "at": "2026-11-25T19:20:36.868886+00:00",
+            "error": null,
+            "model": "google/gemini-4-hydrogen",
+            "answer": {
+                "courses": "As you continue your Bachelor of Computing Science, focusing on how to articulate architectural comparisons and trade-offs between different web technologies will further strengthen your technical communication.",
+                "summary": "Thank you for submitting your PLAR portfolio and participating in the assessment interview. Your application demonstrates substantial, reflective learning across web design and web programming, grounded in your work at Mapleframe Labs, freelance projects, and volunteer work for the Riverdale Sample Food Bank. Across the outcomes for COMP 2681 and COMP 3541, the evidence shows a clear shift from copying patterns to making deliberate, user-focused technical decisions and explaining the reasoning behind them. Twelve of the thirteen outcomes were substantiated, with four rated at the highest level and eight rated satisfactory. One outcome, telling web technologies apart, was not substantiated because the submission listed tools rather than showing the learning behind choosing them.",
+                "strengths": "Your clearest strengths appear in four areas rated at the highest level. For core web design concepts (2681-1), you moved from visual layout to designing for real-world constraints, creating a five-question design check at Mapleframe Labs and explaining the food-bank rebuild in your interview. In understanding web programming challenges (3541-1), resolving a 2023 double-charge incident led you to implement a one-time key inside a database transaction and ask whether requests are late, missing, repeated, or hostile. Your relational database work (3541-5) shows applied normalisation, foreign keys, a unique booking constraint, and measured indexing that reduced a report from eleven seconds to under a tenth of a second. Finally, in asynchronous communication (3541-9), you updated the booking calendar to cancel stale requests, verify responses, and maintain a full-page fallback.",
+                "developing": "Your portfolio also shows steady progress across static, dynamic, and server-side development. On the Riverdale Sample Food Bank pages (2681-2, 2681-4), you learned to write maintainable HTML and CSS with comments for non-technical volunteers, test sketches on paper, and gather real content before designing. In dynamic and PHP work (2681-3, 3541-4, 3541-6, 3541-8), you progressed from single-file scripts to separating logic, keeping one source of truth, and isolating organisation data in one query layer.",
+                "inconclusive": "The assessment did not substantiate outcome 3541-2 (Tell web technologies apart), as the submission listed tools and frameworks without demonstrating the learning behind them."
+            },
+            "marked": "used",
+            "masked": 8,
+            "status": "done",
+            "feature": "report_draft",
+            "seconds": 12.8,
+            "cost_usd": 0.025997,
+            "tokens_in": 7471,
+            "tokens_out": 1972,
+            "characters_sent": 28033
+        },
+        {
+            "at": "2026-11-25T19:21:08.690219+00:00",
+            "error": null,
+            "model": "google/gemini-4-hydrogen",
+            "answer": {
+                "tone": [
+                ],
+                "flags": [
+                    {
+                        "why": "AWARD states \"The server administration outcome was not substantiated\", whereas FINAL RATINGS and REPORT state 3541-2 (\"Tell web technologies apart\") was not substantiated.",
+                        "item": "AWARD vs FINAL RATINGS / REPORT (3541-2)",
+                        "importance": "high"
+                    }
+                ],
+                "summary": "The report, ratings table, and recommended credit mostly agree on 12 of 13 outcomes substantiated and 3 lower, 3 upper credits recommended. However, the award reason names the wrong unsubstantiated outcome.",
+                "consistent": "partly"
+            },
+            "marked": null,
+            "masked": 0,
+            "status": "done",
+            "feature": "report_check",
+            "seconds": 9.1,
+            "cost_usd": 0.013829,
+            "tokens_in": 2164,
+            "tokens_out": 1411,
+            "characters_sent": 6073
+        },
+        {
+            "at": "2026-11-25T19:21:34.04948+00:00",
+            "error": null,
+            "model": "google/gemini-4-hydrogen",
+            "answer": {
+                "flags": [
+                    {
+                        "why": "The award reason states \"The server administration outcome was not substantiated.\" whereas the final ratings and report identify 3541-2 (Tell web technologies apart) as the unsubstantiated outcome.",
+                        "item": "Award reason text vs. ratings and report",
+                        "importance": "medium"
+                    },
+                    {
+                        "why": "One of nine upper-level outcomes for COMP 3541 is rated I, with assessors noting the submission listed tools without showing learning.",
+                        "item": "3541-2 rated inconclusive",
+                        "importance": "medium"
+                    }
+                ],
+                "against": [
+                    "Outcome 3541-2 (Tell web technologies apart) was rated inconclusive (I) in the final ratings because the submission \"listed tools and frameworks without demonstrating the learning behind them.\"",
+                    "In the pre-interview private ratings, one assessor rated 3541-6 (Use PHP to work with a MySQL database) as inconclusive (\"Lists tools; no learning shown.\"), though the final rating was S."
+                ],
+                "summary": "The student requested 3 lower-level and 3 upper-level credits for COMP 2681 and COMP 3541, which fit within their remaining Bachelor of Computing Science plan. Assessors rated 12 of 13 outcomes as satisfactory or outstanding, with 4 at the highest level and 1 outcome (3541-2) rated inconclusive. The report describes reflective learning across web design and programming, though there is a wording mismatch in the award reason regarding which outcome was not substantiated.",
+                "supports": [
+                    "Four outcomes were rated outstanding (2681-1, 3541-1, 3541-5, 3541-9), with the report noting a \"clear shift from copying patterns to making deliberate, user-focused technical decisions and explaining the reasoning behind them.\"",
+                    "For 3541-1 (O), resolving a 2023 double-charge incident led them to \"implement a one-time key inside a database transaction\" and check if requests are \"late, missing, repeated, or hostile.\"",
+                    "For 3541-5 (O), their relational database work showed \"applied normalisation, foreign keys, a unique booking constraint, and measured indexing\" that reduced a report from eleven seconds to under a tenth of a second.",
+                    "For 3541-9 (O), they updated a booking calendar to \"cancel stale requests, verify responses, and maintain a full-page fallback.\"",
+                    "For 2681-1 (O), they created a \"five-question design check at Mapleframe Labs\" and explained the food-bank rebuild in their interview."
+                ],
+                "questions": [
+                    "Why does the award reason refer to \"The server administration outcome\" when the inconclusive rating and report both refer to 3541-2 (Tell web technologies apart)?",
+                    "What did the student explain during the interview to move 3541-6 from a pre-interview inconclusive rating by one assessor to a final satisfactory rating?",
+                    "Does the inconclusive rating on 3541-2 affect the decision to award full credit for COMP 3541?"
+                ]
+            },
+            "marked": null,
+            "masked": 0,
+            "status": "done",
+            "feature": "decision",
+            "seconds": 15.4,
+            "cost_usd": 0.022154,
+            "tokens_in": 2424,
+            "tokens_out": 2469,
+            "characters_sent": 7109
+        }
+    ],
+    "activity": [
+        {
+            "at": "2026-11-23T18:36:00+00:00",
+            "kind": "intake",
+            "title": "PLAR request opened"
+        },
+        {
+            "at": "2026-11-25T19:14:12.434277+00:00",
+            "kind": "intake",
+            "title": "Your program has room for PLAR credit"
+        },
+        {
+            "at": "2026-11-25T19:14:16.101688+00:00",
+            "kind": "readiness",
+            "title": "Readiness questionnaire and resume sent"
+        },
+        {
+            "at": "2026-11-25T19:14:35.592028+00:00",
+            "kind": "readiness",
+            "title": "Your advisor sent a recommendation"
+        },
+        {
+            "at": "2026-11-25T19:14:37.863374+00:00",
+            "kind": "onboarding",
+            "title": "Chose to go ahead"
+        },
+        {
+            "at": "2026-11-25T19:14:39.59307+00:00",
+            "kind": "onboarding",
+            "title": "Statement of Authenticity signed"
+        },
+        {
+            "at": "2026-11-25T19:14:42.142158+00:00",
+            "kind": "portfolio",
+            "title": "Portfolio opened"
+        },
+        {
+            "at": "2026-11-25T19:14:42.142158+00:00",
+            "kind": "onboarding",
+            "title": "Fee received"
+        },
+        {
+            "at": "2026-11-25T19:14:42.142158+00:00",
+            "kind": "onboarding",
+            "title": "Registered with Records"
+        },
+        {
+            "at": "2026-11-25T19:15:18.981965+00:00",
+            "kind": "feedback",
+            "title": "Sent for the first, detailed feedback"
+        },
+        {
+            "at": "2026-11-25T19:15:58.958626+00:00",
+            "kind": "feedback",
+            "title": "Detailed feedback is ready"
+        },
+        {
+            "at": "2026-11-25T19:16:06.985633+00:00",
+            "kind": "feedback",
+            "title": "Sent for the second feedback round"
+        },
+        {
+            "at": "2026-11-25T19:16:30.729304+00:00",
+            "kind": "feedback",
+            "title": "Second feedback is ready"
+        },
+        {
+            "at": "2026-11-25T19:16:36.571066+00:00",
+            "kind": "feedback",
+            "title": "Final portfolio submitted"
+        },
+        {
+            "at": "2026-11-25T19:17:11.933177+00:00",
+            "kind": "approval",
+            "title": "Advisor's note for approval"
+        },
+        {
+            "at": "2026-11-25T19:17:11.933177+00:00",
+            "kind": "approval",
+            "title": "Sent for approval"
+        },
+        {
+            "at": "2026-11-25T19:17:35.676976+00:00",
+            "kind": "approval",
+            "title": "Approved for assessment"
+        },
+        {
+            "at": "2026-11-25T19:17:36.550841+00:00",
+            "kind": "assessment",
+            "title": "Two assessors chosen"
+        },
+        {
+            "at": "2026-11-25T19:18:27.084621+00:00",
+            "kind": "assessment",
+            "title": "An assessor submitted their ratings"
+        },
+        {
+            "at": "2026-11-25T19:18:47.767334+00:00",
+            "kind": "assessment",
+            "title": "Both assessors have submitted"
+        },
+        {
+            "at": "2026-11-25T19:18:47.767334+00:00",
+            "kind": "assessment",
+            "title": "An assessor submitted their ratings"
+        },
+        {
+            "at": "2026-11-25T19:19:12.014571+00:00",
+            "kind": "interview",
+            "title": "Ready for your interview"
+        },
+        {
+            "at": "2026-11-25T19:19:16.673043+00:00",
+            "kind": "interview",
+            "title": "Interview booked"
+        },
+        {
+            "at": "2026-11-25T19:19:22.911179+00:00",
+            "kind": "interview",
+            "title": "Identity confirmed"
+        },
+        {
+            "at": "2026-11-25T19:19:27.773579+00:00",
+            "kind": "interview",
+            "title": "Interview completed"
+        },
+        {
+            "at": "2026-11-25T19:20:41.887983+00:00",
+            "kind": "report",
+            "title": "Draft report sent to the chair"
+        },
+        {
+            "at": "2026-11-25T19:20:44.586+00:00",
+            "kind": "review",
+            "title": "Assessment finished. Your result is being reviewed"
+        },
+        {
+            "at": "2026-11-25T19:20:44.586+00:00",
+            "kind": "review",
+            "title": "Assessment report submitted"
+        },
+        {
+            "at": "2026-11-25T19:20:52.240818+00:00",
+            "kind": "review",
+            "title": "Report logged"
+        },
+        {
+            "at": "2026-11-25T19:21:10.77537+00:00",
+            "kind": "decision",
+            "title": "Report endorsed"
+        },
+        {
+            "at": "2026-11-25T19:21:36.874022+00:00",
+            "kind": "decision",
+            "title": "Final decision recorded"
+        },
+        {
+            "at": "2026-11-25T19:21:41.450239+00:00",
+            "kind": "credit",
+            "title": "Your result is ready"
+        },
+        {
+            "at": "2026-11-25T19:21:45.71836+00:00",
+            "kind": "credit",
+            "title": "Credit request sent to Records"
+        },
+        {
+            "at": "2026-11-25T19:21:46.535528+00:00",
+            "kind": "credit",
+            "title": "Credit recorded on your transcript"
+        }
+    ]
+}

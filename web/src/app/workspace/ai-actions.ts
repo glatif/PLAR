@@ -38,7 +38,7 @@ export async function runAi(feature: FeatureKey, reference: string): Promise<AiR
     const answer = await ask({ model: settings.model, effort: settings.effort, system: SYSTEM, user: `${def.task}\n\n<material>\n${masked.text}\n</material>`, name: feature, schema: def.schema });
     const { data, error } = await db
       .from("ai_runs")
-      .insert({ ...base, model: answer.model, status: "done", output: unmask(answer.output, ctx) as Json, tokens_in: answer.tokensIn, tokens_out: answer.tokensOut, cost: answer.cost, duration_ms: answer.ms })
+      .insert({ ...base, model: answer.model, status: "done", output: unmask(answer.output, { ...ctx, labels: await def.labels?.(db) }) as Json, tokens_in: answer.tokensIn, tokens_out: answer.tokensOut, cost: answer.cost, duration_ms: answer.ms })
       .select("id")
       .single();
     if (error) return { ok: false, error: "The answer couldn't be saved. Try again." };

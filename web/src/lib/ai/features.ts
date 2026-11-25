@@ -11,7 +11,6 @@ import type { createClient } from "@/lib/supabase/server";
 type Db = Awaited<ReturnType<typeof createClient>>;
 type Schema = Record<string, unknown>;
 const str: Schema = { type: "string" };
-const num: Schema = { type: "integer" };
 const en = (...values: string[]): Schema => ({ type: "string", enum: values });
 const list = (items: Schema): Schema => ({ type: "array", items });
 const obj = (properties: Record<string, Schema>): Schema => ({ type: "object", properties, required: Object.keys(properties), additionalProperties: false });
@@ -23,6 +22,8 @@ export type Feature = {
   blocked?: (c: FullCase, viewerId: string) => string | null;
   schema: Schema;
   task: string;
+  /** Stand-in labels used in the input, put back as names on the server once the answer is in. */
+  labels?: (db: Db) => Promise<Record<string, string>>;
   /** Text from the student or about people: masked before sending. */
   input: (c: FullCase, db: Db, viewerId: string) => Promise<string> | string;
 };
@@ -78,16 +79,18 @@ const scale = (c: FullCase) => {
   const met = c.criteria.filter((k) => { const f = c.finals.find((x) => x.criterion_id === k.id); return [f?.value_lower, f?.value_upper].some((v) => v === "S" || v === "O"); }).length;
   return c.pathway === "competency" ? `${met} of 8 competencies rated S or O. The Assessment Scale points to ${scaleRange(met, c.requested_lower).join(" to ")} lower and ${scaleRange(met, c.requested_upper).join(" to ")} upper credits; assessors may use discretion and record why.` : `${met} of ${c.criteria.length} outcomes rated S or O.`;
 };
+/** Assessor A, B, C… in a fixed order, so no name or ID is sent. */
+const assessorLabel = (i: number) => `Assessor ${String.fromCharCode(65 + Math.floor(i / 26) - 1).replace("@", "")}${String.fromCharCode(65 + (i % 26))}`;
 const isAssessor = (c: FullCase, id: string) => c.assessors.some((a) => a.id === id);
 
 export const features: Record<FeatureKey, Feature> = {
   credit_room: {
     roles: ["advisor"],
-    schema: obj({ verdict: en("room", "no_room", "unclear"), room_lower: num, room_upper: num, summary: str, courses: list(obj({ code: str, fit: en("fits", "already_counted", "conflict", "check"), reason: str })), missing: list(flag), concerns: list(str), questions: list(str) }),
+    schema: obj({ verdict: en("room", "no_room", "unclear"), summary: str, courses: list(obj({ code: str, fit: en("fits", "already_counted", "conflict", "check"), reason: str })), missing: list(flag), concerns: list(str), questions: list(str) }),
     task: `Check whether the student's program has room for the credit they ask for.
-room_lower and room_upper: how many credits of the requested kind are still open in the plan (for a course-based request, count only the requested courses that are still open; for a competency-based request, count open elective room).
+Don't state credit totals: the app counts them from the plan.
 courses: for a course-based request, one entry per requested course: is it in the plan, still remaining, not already counted, and are recommended earlier courses done? Use "check" if a recommended course is not finished. For a competency-based request leave it empty.
-missing: information the advisor needs and does not have. concerns: anything that could block or duplicate credit later, including remaining courses that overlap in subject with what the student asks for. questions: short questions to ask the student or Program Advising.`,
+missing: information the advisor needs and does not have. concerns: anything that could block or duplicate credit later. Go through every course with status remaining or in progress, and name each one whose subject overlaps the learning outcomes asked for, saying which outcome: learning used here can't be used again there. questions: short questions to ask the student or Program Advising.`,
     input: (c) => `REQUEST\n${asked(c)}\nProgram: ${c.program?.name}\n\nPROGRAM PLAN\n${planText(c) || "(no plan on file)"}\n\nUNIVERSITY COURSES\n${courseText(c) || "(not course-based)"}`,
   },
   recommendation: {
@@ -104,8 +107,9 @@ gaps: include unexplained periods in the resume and any requested outcome the re
     schema: obj({ summary_draft: str, comments: list(obj({ criterion_code: str, quote: str, body: str, kind: en("encourage", "develop", "missing") })), missing: list(flag) }),
     task: `Suggest first-pass comments for the advisor to consider. The advisor guides and never grades.
 For a detailed round give 10 to 16 comments across the portfolio; for a second round give 5 to 8 on what is still unresolved; for a final check give only what must change.
-comments: criterion_code is the code in square brackets the passage belongs to, or "" for the cover letter, resume or lists. quote is an exact phrase from that passage, or "" if something is missing. body is 1 or 2 sentences in the advisor's voice: encouraging, impartial, about what the student could do more of. Say "I'd encourage you to" or "What did you understand afterwards?", never "this is strong" or "I like this". At most one question per comment. kind: encourage (keep doing this), develop (say more about the learning), missing (something required isn't there).
-missing: required things not found: an outcome with a very short or experience-only answer, an outcome with no evidence, evidence with no reason for being included, resume gaps, the student number in the cover letter. summary_draft: 4 to 6 sentences to the student.`,
+At most 3 comments may be "encourage"; spend the rest on what to develop or add, across different outcomes and the resume. Begin comments in different ways.
+comments: criterion_code is the code in square brackets the passage belongs to, or "" for the cover letter, resume or lists. quote is an exact phrase from that passage, or "" if something is missing. body is 1 or 2 sentences in the advisor's voice: encouraging, impartial, about what the student could do more of. For example "You could say more about" or "What did you understand afterwards?", never "this is strong" or "I like this". At most one question per comment. kind: encourage (keep doing this), develop (say more about the learning), missing (something required isn't there).
+missing: required things not found. Check the resume's dates entry by entry for months no entry covers. Include: an outcome with a very short or experience-only answer, an outcome with no evidence, evidence with no reason for being included, resume gaps, the student number in the cover letter. summary_draft: 4 to 6 sentences to the student.`,
     input: (c) => {
       const open = c.rounds.find((r) => r.status === "requested");
       const past = c.comments.filter((x) => x.state === "kept" && x.round_id !== open?.id).map((x) => `- [${code(c, x.criterion_id)}] ${x.body}`).join("\n");
@@ -116,7 +120,9 @@ missing: required things not found: an outcome with a very short or experience-o
     roles: ["advisor"],
     blocked: (c) => (c.checklist.length ? null : "The checklist opens with the portfolio."),
     schema: obj({ summary: str, items: list(obj({ key: str, state: en("ok", "issue", "unclear"), note: str })) }),
-    task: `Check the portfolio against each checklist item. Return one entry per item, using the given key. Use "unclear" for anything you can't see, such as whether a reference was verified by phone or whether page numbers are right. note: one sentence saying exactly what you found or what is missing.`,
+    task: `Check the portfolio against each checklist item. Return one entry per item, using the given key. Use "unclear" for anything you can't see, such as whether a reference was verified by phone or whether page numbers are right. note: one sentence saying exactly what you found or what is missing.
+resume: put all the dated entries on one timeline and find any month that no entry covers; if there is one and the resume doesn't explain it, the state is "issue" and the note names the months.
+double: name each course still to take in the plan whose subject overlaps this learning ("unclear"), as well as anything already counted ("issue").`,
     input: (c) => `CHECKLIST\n${c.checklist.map((i) => `${i.key}: ${i.label}`).join("\n")}\n\nREQUEST\n${asked(c)}\n\nPROGRAM PLAN\n${planText(c)}\n\nWHAT IT IS JUDGED AGAINST\n${criteriaText(c)}\n\nPORTFOLIO\n${portfolio(c)}`,
   },
   approval: {
@@ -125,21 +131,25 @@ missing: required things not found: an outcome with a very short or experience-o
     schema: obj({ ready: en("ready", "check", "not_ready"), summary: str, flags: list(flag), assessors: list(obj({ name: str, fit: en("strong", "possible", "weak"), reason: str })) }),
     task: `Brief the person who approves portfolios for assessment. This is not an assessment: say whether it is complete enough to be assessed fairly, and flag what matters for the decision (missing parts, evidence that doesn't support a claim, possible double counting against the Program Plan, unresolved advisor comments, anything the checklist says that the portfolio doesn't). Most important first.
 assessors: for each assessor listed, how well their expertise and current load fit this portfolio. Use the assessor labels exactly as given.`,
+    labels: async (db) => {
+      const { data } = await db.from("assessor_profiles").select("user_id, person:profiles(full_name)").order("user_id");
+      return Object.fromEntries((data ?? []).map((p, i) => [assessorLabel(i), p.person?.full_name ?? assessorLabel(i)]));
+    },
     input: async (c, db) => {
       const [{ data: profiles }, { data: load }] = await Promise.all([
-        db.from("assessor_profiles").select("expertise, capacity, availability, user_id"),
+        db.from("assessor_profiles").select("expertise, capacity, availability, user_id").order("user_id"),
         db.from("case_assessors").select("assessor_id, case:cases!inner(stage)").in("case.stage", ["assessment", "interview", "report"]),
       ]);
       const busy = (id: string) => (load ?? []).filter((l) => l.assessor_id === id).length;
-      const people = (profiles ?? []).map((p) => `Assessor ${p.user_id.slice(0, 8)}: expertise ${p.expertise.join(", ")}; ${busy(p.user_id)} of ${p.capacity} cases; available ${p.availability}`).join("\n");
-      return `REQUEST\n${asked(c)}\n\nPROGRAM PLAN\n${planText(c)}\n\nCHECKLIST (advisor)\n${c.checklist.map((i) => `${i.label}: ${i.state}${i.note ? ` (${i.note})` : ""}`).join("\n")}\n\nADVISOR COMMENTS THE STUDENT HASN'T MARKED DONE\n${c.comments.filter((x) => x.state === "kept" && !x.resolved).map((x) => `- ${x.body}`).join("\n") || "(none)"}\n\nASSESSORS\n${people}\n\nPORTFOLIO\n${portfolio(c)}`;
+      const people = (profiles ?? []).map((p, i) => `${assessorLabel(i)}: expertise ${p.expertise.join(", ")}; ${busy(p.user_id)} of ${p.capacity} cases; available ${p.availability}`).join("\n");
+      return `REQUEST\n${asked(c)}\n\nPROGRAM PLAN\n${planText(c)}\n\nCHECKLIST (advisor)\n${c.checklist.map((i) => `${i.label}: ${i.state}${i.note ? ` (${i.note})` : ""}`).join("\n")}\n\nADVISOR COMMENTS THE STUDENT HASN'T MARKED DONE\n${c.comments.filter((x) => x.state === "kept" && !x.resolved && x.kind !== "encourage").map((x) => `- ${x.body}`).join("\n") || "(none)"}\n\nASSESSORS\n${people}\n\nPORTFOLIO\n${portfolio(c)}`;
     },
   },
   evidence_map: {
     roles: ["assessor"],
     blocked: (c, me) => (isAssessor(c, me) ? null : "Only this case's assessors can run this."),
     schema: obj({ criteria: list(obj({ code: str, coverage: en("clear", "partial", "not_found"), points: list(obj({ quote: str, where: str })), gap: str })), notes: list(str) }),
-    task: `Map the portfolio to each criterion so the assessor can find things quickly. Give one entry per criterion code. points: up to 3 exact quotes, and where each is (section, or evidence number). coverage says only whether the portfolio addresses it, not how well. gap: what isn't shown, or "" . notes: passages that describe experience without learning, possible double counting, claims with no evidence. Do NOT rate, score or suggest credit.`,
+    task: `Map the portfolio to each criterion so the assessor can find things quickly. Give one entry per criterion code. points: up to 3 exact quotes, and where each is (section, or evidence number). coverage says only whether the portfolio addresses it, not how well. Use "clear" only when what the criterion names is shown directly; if it is shown only through a tool or framework that does it for the student, or only claimed, use "partial" and say so in gap. gap: what isn't shown, or "" . notes: passages that describe experience without learning, possible double counting, claims with no evidence. Do NOT rate, score or suggest credit.`,
     input: (c) => `WHAT IT IS JUDGED AGAINST\n${criteriaText(c)}\n\nPROGRAM PLAN\n${planText(c)}\n\nPORTFOLIO\n${portfolio(c)}`,
   },
   questions: {

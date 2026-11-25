@@ -199,8 +199,8 @@ insert into public.standard_comments (section, body, uses) values
 ('Cover letter', 'Please add your student number and the number of credits at each level.', 9),
 ('Format', 'Please number the pages and check that the links open.', 21);
 insert into public.assessor_profiles (user_id, expertise, capacity, availability, bio) values
-('00000000-0000-4000-8000-000000000003', array['Computing and web','Business']::text[], 5, 'Mondays, Wednesdays and Fridays', 'Subject expert and PLAR assessor.'),
-('00000000-0000-4000-8000-000000000004', array['Computing and web','Communication']::text[], 5, 'Tuesdays and Thursdays', 'Subject expert and PLAR assessor.'),
+('00000000-0000-4000-8000-000000000003', array['Computing and web','Business']::text[], 8, 'Mondays, Wednesdays and Fridays', 'Subject expert and PLAR assessor.'),
+('00000000-0000-4000-8000-000000000004', array['Computing and web','Communication']::text[], 8, 'Tuesdays and Thursdays', 'Subject expert and PLAR assessor.'),
 ('e817fdc2-550d-5572-bbb1-7cb577cdeaa6', array['Business','Hospitality']::text[], 4, 'Weekday mornings', 'Subject expert and PLAR assessor.'),
 ('cd306178-6696-5e8b-87f1-3d5d91d43b0f', array['Health and care','Education']::text[], 4, 'Mondays and Tuesdays', 'Subject expert and PLAR assessor.'),
 ('f80e3569-4492-563b-86ff-e30c56a4b021', array['Community and social services','Education']::text[], 3, 'Thursdays', 'Subject expert and PLAR assessor.'),

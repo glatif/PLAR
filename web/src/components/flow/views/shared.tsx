@@ -11,7 +11,7 @@ import type { RoleSlug } from "@/lib/roles";
 import type { FeatureKey } from "@/lib/ai/types";
 import { criterionLabel, names } from "@/lib/flow/guard";
 import { scaleRange, type FullCase } from "@/lib/flow/case";
-import { answered, creditText, kindInfo, kindOrder, recommendationLabel, requestText, roundLabel, words } from "@/lib/flow/kinds";
+import { answered, creditText, kindInfo, kindOrder, recommendationLabel, requestText, roomInPlan, roundLabel, words } from "@/lib/flow/kinds";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime, initials, plural, timeAgo } from "@/lib/format";
 
@@ -166,16 +166,18 @@ export function CaseFacts({ c }: { c: FullCase }) {
 const planTone: Record<string, [Tone, string]> = { completed: ["neutral", "Completed"], transfer: ["neutral", "Transfer credit"], in_progress: ["warning", "In progress"], remaining: ["info", "Remaining"] };
 export function PlanTab({ c, role, ai }: Ctx) {
   const run = c.runs.find((r) => r.feature === "credit_room" && r.status === "done");
-  const used = run?.human_action === "used" ? (run.output as { room_lower?: number; room_upper?: number; summary?: string } | null) : null;
+  const used = run?.human_action === "used" ? (run.output as { summary?: string } | null) : null;
   const decision = c.decisions.find((d) => d.kind === "credit_room");
+  const room = roomInPlan(c);
   const acting = role === "advisor" && c.stage === "intake" && c.advisor_id;
   return (
     <div className="space-y-6">
       {acting || run ? <AiPanel feature="credit_room" reference={c.reference} runs={c.runs} enabled={ai("credit_room")} names={names(c)} use="draft" readOnly={!acting} blocked={acting ? null : "The room is already recorded."} /> : null}
       {acting ? (
         <Panel title="Is there room for PLAR credit?" tone="accent">
+          <p className="-mt-1 mb-4 text-[14.5px] text-label-2">Counted from the Program Plan: <strong className="text-label">{room.lower} lower-level and {room.upper} upper-level</strong> credits still open for what the student asks for ({c.requested_lower} lower, {c.requested_upper} upper).</p>
           <StepForm key={run?.id ?? "none"} name="credit_room" values={{ case: c.id }} className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2"><Field label="Lower-level credits with room"><Input type="number" name="lower" min={0} max={60} defaultValue={used?.room_lower ?? c.requested_lower} /></Field><Field label="Upper-level credits with room"><Input type="number" name="upper" min={0} max={60} defaultValue={used?.room_upper ?? c.requested_upper} /></Field></div>
+            <div className="grid gap-4 sm:grid-cols-2"><Field label="Lower-level credits with room"><Input type="number" name="lower" min={0} max={60} defaultValue={room.lower} /></Field><Field label="Upper-level credits with room"><Input type="number" name="upper" min={0} max={60} defaultValue={room.upper} /></Field></div>
             <Field label="Note" hint="Kept on the case. Needed if there's no room."><Textarea key={used ? "ai" : "own"} name="note" rows={3} defaultValue={used?.summary ?? ""} /></Field>
             <div className="flex flex-wrap gap-2"><Submit name="decision" value="room">There is room</Submit><Submit name="decision" value="no_room" variant="destructive" confirm="Close this request because there's no room?">No room</Submit></div>
           </StepForm>

@@ -1,0 +1,536 @@
+[
+ {
+  "feature": "credit_room",
+  "seconds": 14.055,
+  "tokens_in": 2096,
+  "tokens_out": 2157,
+  "cost_usd": 0.0193215,
+  "answer": {
+   "verdict": "room",
+   "summary": "Both COMP 2681 and COMP 3541 are required, remaining courses in the Bachelor of Computing Science plan. COMP 2681 has its recommended prerequisite (COMP 1131) completed, while COMP 3541 has its recommended prerequisite (COMP 2231) currently in progress.",
+   "courses": [
+    {
+     "code": "COMP 2681",
+     "fit": "fits",
+     "reason": "Listed as Required and remaining in the program plan; recommended earlier course COMP 1131 is completed with a B+."
+    },
+    {
+     "code": "COMP 3541",
+     "fit": "check",
+     "reason": "Listed as Required and remaining in the program plan, but recommended earlier course COMP 2231 is currently in progress."
+    }
+   ],
+   "missing": [
+    {
+     "item": "Completion status of COMP 2231",
+     "why": "COMP 2231 is recommended before COMP 3541 and is currently in progress.",
+     "importance": "medium"
+    }
+   ],
+   "concerns": [
+    "COMP 3611 Database Systems (remaining) overlaps with 3541-5 (Use a relational database (MySQL)) and 3541-6 (Use PHP to work with a MySQL database); learning used here cannot be used again there.",
+    "COMP 3451 Human-Computer Interaction Design (remaining) overlaps with 2681-1 (core web design concepts) and 3541-7 (interactive applications); learning used here cannot be used again there.",
+    "COMP 3261 Internet and Security Issues (remaining) overlaps with 2681-1 (how the web and HTTP work) and 3541-6 (read and change data safely); learning used here cannot be used again there.",
+    "COMP 3271 Computer Networks (remaining) overlaps with 2681-1 (how the web and HTTP work) and 3541-9 (asynchronous communication); learning used here cannot be used again there.",
+    "COMP 3521 Software Engineering (remaining) and COMP 4911 Computing Science Project (remaining) may overlap with 2681-4 (Complete a web project); learning used here cannot be used again there.",
+    "COMP 2681 and COMP 3541 overlap with each other on static and interactive pages (2681-2, 2681-3, and 3541-7); distinct learning evidence is needed for each."
+   ],
+   "questions": [
+    "Program Advising: Can COMP 3541 be assessed for PLAR while the recommended course COMP 2231 is still in progress?",
+    "Student: Will you be able to show separate, non-overlapping learning evidence for COMP 2681 and COMP 3541?"
+   ]
+  }
+ },
+ {
+  "feature": "feedback",
+  "seconds": 21.388,
+  "tokens_in": 7450,
+  "tokens_out": 3163,
+  "cost_usd": 0.0348975,
+  "answer": {
+   "summary_draft": "Your portfolio connects many of your web design and programming decisions to specific problems you encountered and resolved. Before submitting, please add your student number to the cover letter and account for the four-month gap in your resume between May and October 2021. Outcome 3541-2 needs a fuller explanation of how you distinguish related web technologies, along with supporting evidence. Please also add a short note to Evidence 10 explaining why it is included, and consider expanding on your testing and error-handling choices in the remaining outcomes.",
+   "comments": [
+    {
+     "criterion_code": "",
+     "quote": "",
+     "body": "Please add your student number to the cover letter so it matches your resume.",
+     "kind": "missing"
+    },
+    {
+     "criterion_code": "",
+     "quote": "",
+     "body": "Your resume has a gap between May 2021 and October 2021. What were you doing during those four months?",
+     "kind": "missing"
+    },
+    {
+     "criterion_code": "",
+     "quote": "Before and after measurements of the calendar on three phones.",
+     "body": "Evidence 10 lists what the item is, but not why you included it. Could you add a sentence explaining what learning it demonstrates?",
+     "kind": "missing"
+    },
+    {
+     "criterion_code": "3541-2",
+     "quote": "I choose based on the project.",
+     "body": "This answer is very brief and has no evidence linked to it. You could explain how you compare related technologies and give an example of when each one fits.",
+     "kind": "missing"
+    },
+    {
+     "criterion_code": "3541-1",
+     "quote": "The principle I carry is to ask, at each border, what if this is late, missing, repeated or hostile?",
+     "body": "Keep using this approach of stating the principle you took from a specific failure and showing how you apply it to new work.",
+     "kind": "encourage"
+    },
+    {
+     "criterion_code": "2681-4",
+     "quote": "Phone calls about shifts dropped, by their count, from about twenty a week to four.",
+     "body": "Connecting the project's outcome to a measurable result and noting what you would change next time works well here.",
+     "kind": "encourage"
+    },
+    {
+     "criterion_code": "3541-5",
+     "quote": "I now think about what the database should refuse even if the program is wrong.",
+     "body": "Framing database design around data integrity rules rather than just table structure clearly shows your learning.",
+     "kind": "encourage"
+    },
+    {
+     "criterion_code": "3541-6",
+     "quote": "The mapper protects me from injection by binding values for me, and I know not to build queries by joining strings.",
+     "body": "You could say more about how you test or verify database security and handle failed queries in PHP.",
+     "kind": "develop"
+    },
+    {
+     "criterion_code": "3541-3",
+     "quote": "When a feature breaks the budget I look for the older, simpler way first",
+     "body": "What criteria do you use to decide when an advanced client-side feature is worth its performance cost?",
+     "kind": "develop"
+    },
+    {
+     "criterion_code": "3541-4",
+     "quote": "Knowing plain PHP first means I can see what the framework is doing.",
+     "body": "You could say more about how you structure server-side PHP code for maintainability when working outside of Laravel.",
+     "kind": "develop"
+    },
+    {
+     "criterion_code": "3541-9",
+     "quote": "On the server I return only the data needed, with an honest status code, and check permission again",
+     "body": "It would help to explain how your client-side code responds to different status codes when an asynchronous request fails.",
+     "kind": "develop"
+    },
+    {
+     "criterion_code": "2681-2",
+     "quote": "Maintaining it taught me that a static page is finished when someone else can change it safely.",
+     "body": "You could add a few words on how you check that ongoing edits by non-coders still meet accessibility and validation standards.",
+     "kind": "develop"
+    }
+   ],
+   "missing": [
+    {
+     "item": "Student number in the cover letter",
+     "why": "The cover letter includes [STUDENT] but does not include [STUDENT NUMBER].",
+     "importance": "high"
+    },
+    {
+     "item": "Resume gap (June 2021 to September 2021)",
+     "why": "No education, employment, or volunteer entry covers the four months between May 2021 and October 2021.",
+     "importance": "medium"
+    },
+    {
+     "item": "Outcome 3541-2 (Tell web technologies apart) depth and evidence",
+     "why": "The response is very short and no evidence is cited to support it.",
+     "importance": "high"
+    },
+    {
+     "item": "Reason for including Evidence 10",
+     "why": "Evidence 10 (Performance audit, spring 2026) describes the item but omits why it is included.",
+     "importance": "medium"
+    }
+   ]
+  }
+ },
+ {
+  "feature": "checklist",
+  "seconds": 16.295,
+  "tokens_in": 7772,
+  "tokens_out": 2574,
+  "cost_usd": 0.030963,
+  "answer": {
+   "summary": "The portfolio covers all 13 learning outcomes with 18 pieces of evidence and reflective writing, but has issues with a missing student number in the cover letter, an unexplained resume gap, and a missing reason for Evidence 10, plus unclear items regarding reference verification, overlapping remaining courses, and formatting.",
+   "items": [
+    {
+     "key": "cover",
+     "state": "issue",
+     "note": "The cover letter is addressed, dated November 2026, and states the credit request, but it does not include the student number."
+    },
+    {
+     "key": "resume",
+     "state": "issue",
+     "note": "The resume has an unexplained gap from June 2021 to September 2021."
+    },
+    {
+     "key": "complete",
+     "state": "ok",
+     "note": "All 13 learning outcomes (2681-1 to 2681-4 and 3541-1 to 3541-9) are answered."
+    },
+    {
+     "key": "learning",
+     "state": "ok",
+     "note": "The writing demonstrates reflection, principles, and application to new situations rather than only listing experience."
+    },
+    {
+     "key": "evidence_count",
+     "state": "ok",
+     "note": "There are 18 pieces of evidence, which is within the required range of 16 to 24."
+    },
+    {
+     "key": "evidence_why",
+     "state": "issue",
+     "note": "Evidence 10 states what it is but does not say why it is included."
+    },
+    {
+     "key": "reference",
+     "state": "unclear",
+     "note": "One reference letter from the student's manager is on file, but it is unclear whether it has been verified by the advisor."
+    },
+    {
+     "key": "double",
+     "state": "unclear",
+     "note": "No completed or transferred courses overlap, but remaining courses COMP 3261, COMP 3451, and COMP 3611 overlap with the security, interface design, and database learning shown."
+    },
+    {
+     "key": "format",
+     "state": "unclear",
+     "note": "Page numbers and links cannot be verified from this text extract."
+    }
+   ]
+  }
+ },
+ {
+  "feature": "evidence_map",
+  "seconds": 38.299,
+  "tokens_in": 7692,
+  "tokens_out": 4941,
+  "cost_usd": 0.0485955,
+  "answer": {
+   "criteria": [
+    {
+     "code": "2681-1",
+     "coverage": "clear",
+     "points": [
+      {
+       "quote": "treat a page as something that has to survive conditions I do not control: screen size, connection, eyesight, language and patience.",
+       "where": "Demonstration of Learning [2681-1]"
+      },
+      {
+       "quote": "I learned that the hard part is trade-offs. A large photo sets a mood but slows the first view on a phone.",
+       "where": "Demonstration of Learning [2681-1]"
+      },
+      {
+       "quote": "The one-page design check I wrote at Mapleframe in March 2023 and still update.",
+       "where": "Evidence 1"
+      }
+     ],
+     "gap": ""
+    },
+    {
+     "code": "2681-2",
+     "coverage": "clear",
+     "points": [
+      {
+       "quote": "The food bank sign-up page (Evidence 3) is the example I am proudest of. It is plain HTML and CSS, loads in under a second",
+       "where": "Demonstration of Learning [2681-2]"
+      },
+      {
+       "quote": "I keep the source in version control with small, described changes, and check pages with a validator and a keyboard before publishing (Evidence 4).",
+       "where": "Demonstration of Learning [2681-2]"
+      },
+      {
+       "quote": "HTML and CSS of the volunteer pages I rebuilt in 2022, with screen images.",
+       "where": "Evidence 3"
+      }
+     ],
+     "gap": ""
+    },
+    {
+     "code": "2681-3",
+     "coverage": "clear",
+     "points": [
+      {
+       "quote": "For the membership calculator (Evidence 5) I used arrays of plan objects and one function that turns the current choice into the page",
+       "where": "Demonstration of Learning [2681-3]"
+      },
+      {
+       "quote": "When a section updates, I move focus or announce the change, because a silent change does not exist for someone who cannot see it.",
+       "where": "Demonstration of Learning [2681-3]"
+      },
+      {
+       "quote": "The calculator I wrote in 2023, with comments. Included because it shows one source of information, events and states.",
+       "where": "Evidence 5"
+      }
+     ],
+     "gap": ""
+    },
+    {
+     "code": "2681-4",
+     "coverage": "clear",
+     "points": [
+      {
+       "quote": "the rebuild of the Riverdale Sample Food Bank's volunteer pages, which I planned, designed, built and handed over between January and April 2022",
+       "where": "Demonstration of Learning [2681-4]"
+      },
+      {
+       "quote": "I wrote a one-page brief, sketched three layouts, and tested the sketches with five volunteers on paper.",
+       "where": "Demonstration of Learning [2681-4]"
+      },
+      {
+       "quote": "At handover I wrote a two-page guide and watched a coordinator follow it without help, then fixed the three places where she stopped.",
+       "where": "Demonstration of Learning [2681-4]"
+      }
+     ],
+     "gap": ""
+    },
+    {
+     "code": "3541-1",
+     "coverage": "clear",
+     "points": [
+      {
+       "quote": "the client that shows and collects, the server that decides, the database that remembers, and the protocol between them that forgets everything after each request.",
+       "where": "Demonstration of Learning [3541-1]"
+      },
+      {
+       "quote": "The fix was a one-time key with each payment request, checked inside a database transaction (Evidence 8).",
+       "where": "Demonstration of Learning [3541-1]"
+      },
+      {
+       "quote": "ask, at each border, what if this is late, missing, repeated or hostile?",
+       "where": "Demonstration of Learning [3541-1]"
+      }
+     ],
+     "gap": ""
+    },
+    {
+     "code": "3541-2",
+     "coverage": "partial",
+     "points": [
+      {
+       "quote": "HTML gives structure, CSS gives style and JavaScript gives behaviour. PHP runs on the server and JavaScript usually runs in the browser.",
+       "where": "Demonstration of Learning [3541-2]"
+      },
+      {
+       "quote": "I choose based on the project.",
+       "where": "Demonstration of Learning [3541-2]"
+      }
+     ],
+     "gap": "States basic roles of technologies and claims to choose based on the project, but does not distinguish related technologies or explain when each fits."
+    },
+    {
+     "code": "3541-3",
+     "coverage": "clear",
+     "points": [
+      {
+       "quote": "In our booking calendar (Evidence 9) I use CSS grid areas that rearrange for narrow screens without changing the order a screen reader follows",
+       "where": "Demonstration of Learning [3541-3]"
+      },
+      {
+       "quote": "In HTML I use the dialog element and native form validation, because they come with keyboard behaviour I used to write badly by hand.",
+       "where": "Demonstration of Learning [3541-3]"
+      },
+      {
+       "quote": "In JavaScript I use modules, async functions, and an observer to load images only when needed.",
+       "where": "Demonstration of Learning [3541-3]"
+      }
+     ],
+     "gap": ""
+    },
+    {
+     "code": "3541-4",
+     "coverage": "clear",
+     "points": [
+      {
+       "quote": "I separated deciding from showing, and wrote functions that take values and return values so I could test them without a browser.",
+       "where": "Demonstration of Learning [3541-4]"
+      },
+      {
+       "quote": "Reading about it led me to password hashing, regenerating the session at login, and limiting attempts, which I later added to Mapleframe's own login",
+       "where": "Demonstration of Learning [3541-4]"
+      },
+      {
+       "quote": "A Laravel module I wrote in 2025 with its tests and review comments.",
+       "where": "Evidence 12"
+      }
+     ],
+     "gap": ""
+    },
+    {
+     "code": "3541-5",
+     "coverage": "clear",
+     "points": [
+      {
+       "quote": "Our current schema (Evidence 13) has members, spaces, bookings and payments with foreign keys, and a unique rule that stops two active bookings",
+       "where": "Demonstration of Learning [3541-5]"
+      },
+      {
+       "quote": "A combined index on space and start time brought it under a tenth of a second, but made writes slightly slower",
+       "where": "Demonstration of Learning [3541-5]"
+      },
+      {
+       "quote": "I practise restoring backups twice a year, because in 2024 we discovered that our nightly backup had been saving an empty file",
+       "where": "Demonstration of Learning [3541-5]"
+      }
+     ],
+     "gap": ""
+    },
+    {
+     "code": "3541-6",
+     "coverage": "partial",
+     "points": [
+      {
+       "quote": "Most of my work with PHP and MySQL goes through Laravel's object-relational mapper. I define models and relations, eager-load related rows to avoid repeated queries",
+       "where": "Demonstration of Learning [3541-6]"
+      },
+      {
+       "quote": "The mapper protects me from injection by binding values for me, and I know not to build queries by joining strings.",
+       "where": "Demonstration of Learning [3541-6]"
+      },
+      {
+       "quote": "Included because it shows PHP working with MySQL inside a transaction.",
+       "where": "Evidence 12"
+      }
+     ],
+     "gap": "Database access and injection protection are handled through Laravel's object-relational mapper rather than direct PHP-MySQL code."
+    },
+    {
+     "code": "3541-7",
+     "coverage": "clear",
+     "points": [
+      {
+       "quote": "The food bank page is static because its content changes weekly and its readers have old phones.",
+       "where": "Demonstration of Learning [3541-7]"
+      },
+      {
+       "quote": "The membership calculator is interactive in the browser because the answer depends only on what the person types.",
+       "where": "Demonstration of Learning [3541-7]"
+      },
+      {
+       "quote": "Included because they show me choosing the least technology that does the job, with reasons.",
+       "where": "Evidence 2"
+      }
+     ],
+     "gap": ""
+    },
+    {
+     "code": "3541-8",
+     "coverage": "clear",
+     "points": [
+      {
+       "quote": "The booking product (Evidence 9, 13 and 14) is the largest dynamic application I have designed. It serves eleven organisations",
+       "where": "Demonstration of Learning [3541-8]"
+      },
+      {
+       "quote": "I moved the rule into one place that every query passes through, and wrote a test that fails if a new table is missing it.",
+       "where": "Demonstration of Learning [3541-8]"
+      },
+      {
+       "quote": "Seven decisions from 2023 to 2025, with the options we rejected.",
+       "where": "Evidence 14"
+      }
+     ],
+     "gap": ""
+    },
+    {
+     "code": "3541-9",
+     "coverage": "clear",
+     "points": [
+      {
+       "quote": "I added asynchronous updates to the booking calendar so that choosing a space shows its free times without reloading the page (Evidence 9 and 15).",
+       "where": "Demonstration of Learning [3541-9]"
+      },
+      {
+       "quote": "I learned to cancel the earlier request and to check that an answer still matches the current question before drawing it.",
+       "where": "Demonstration of Learning [3541-9]"
+      },
+      {
+       "quote": "On the server I return only the data needed, with an honest status code, and check permission again",
+       "where": "Demonstration of Learning [3541-9]"
+      }
+     ],
+     "gap": ""
+    }
+   ],
+   "notes": [
+    "Possible double counting: Evidence 2 is used for both 2681-1 and 3541-7; Evidence 5 is used for both 2681-3 and 3541-7; Evidence 17 is used for both 2681-2 and 3541-7.",
+    "In [3541-2], the claim 'I choose based on the project' has no evidence cited.",
+    "Evidence 16 (Letter of reference, Mapleframe Labs) is listed, but its text is not included in the portfolio."
+   ]
+  }
+ },
+ {
+  "feature": "approval",
+  "seconds": 11.449,
+  "tokens_in": 7801,
+  "tokens_out": 1765,
+  "cost_usd": 0.024939,
+  "answer": {
+   "ready": "check",
+   "summary": "The portfolio covers COMP 2681 and COMP 3541 with 18 pieces of evidence and no double counting against the Program Plan, but it has three unresolved advisor comments, including missing evidence for outcome 3541-2 and a missing student number on the cover letter.",
+   "flags": [
+    {
+     "item": "Outcome 3541-2 lacks supporting evidence and depth",
+     "why": "Outcome 3541-2 ('Tell web technologies apart') is only two short paragraphs ('I choose based on the project.') and links to no evidence, contradicting the checklist and leaving two advisor comments unresolved.",
+     "importance": "high"
+    },
+    {
+     "item": "Student number missing from cover letter",
+     "why": "The cover letter does not include the student number, which is an unresolved advisor comment and contradicts the checklist marking it 'ok'.",
+     "importance": "medium"
+    },
+    {
+     "item": "No double counting against Program Plan",
+     "why": "COMP 2681 and COMP 3541 are both marked 'remaining' on the Program Plan, and the transferred ECON 1901 credit is not reused.",
+     "importance": "low"
+    }
+   ],
+   "assessors": [
+    {
+     "name": "Assessor A",
+     "fit": "possible",
+     "reason": "Has Computing and web expertise, but is over capacity at 6 of 5 cases."
+    },
+    {
+     "name": "Assessor B",
+     "fit": "possible",
+     "reason": "Has Computing and web expertise, but is over capacity at 6 of 5 cases."
+    },
+    {
+     "name": "Assessor C",
+     "fit": "weak",
+     "reason": "Has capacity (1 of 4 cases), but lacks Computing and web expertise."
+    },
+    {
+     "name": "Assessor D",
+     "fit": "weak",
+     "reason": "Has capacity (1 of 4 cases), but lacks Computing and web expertise."
+    },
+    {
+     "name": "Assessor E",
+     "fit": "weak",
+     "reason": "Has capacity (1 of 3 cases), but lacks Computing and web expertise."
+    },
+    {
+     "name": "Assessor F",
+     "fit": "weak",
+     "reason": "Has capacity (3 of 4 cases), but lacks Computing and web expertise."
+    },
+    {
+     "name": "Assessor G",
+     "fit": "weak",
+     "reason": "Has capacity (0 of 3 cases), but lacks Computing and web expertise."
+    },
+    {
+     "name": "Assessor H",
+     "fit": "weak",
+     "reason": "Has capacity (2 of 4 cases), but lacks Computing and web expertise."
+    }
+   ]
+  }
+ }
+]

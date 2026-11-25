@@ -3,7 +3,7 @@
 // numbers and web addresses. It can't recognise a name it hasn't been told about (for example a referee's),
 // so the exact masked text is always kept and shown to the person who ran the check.
 
-export type MaskContext = { student: string; studentId?: string | null; others?: string[] };
+export type MaskContext = { student: string; studentId?: string | null; others?: string[]; labels?: Record<string, string> };
 export type Masked = { text: string; count: number };
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -55,7 +55,10 @@ export function mask(text: string, ctx: MaskContext): Masked {
 
 /** Puts the student's name back into AI wording, on the server only, so quotes match the portfolio again. */
 export function unmask<T>(value: T, ctx: MaskContext): T {
-  if (typeof value === "string") return value.replaceAll("[STUDENT]", ctx.student) as T;
+  if (typeof value === "string") {
+    const named = value.replaceAll("[STUDENT]", ctx.student).replace(/\[(STUDENT NUMBER|ID NUMBER|EMAIL|PHONE|ADDRESS|POSTAL CODE|LINK|DATE OF BIRTH)\]/g, (_, t: string) => `the ${t.toLowerCase()}`).replaceAll("[PERSON]", "a colleague");
+    return (ctx.labels ? named.replace(/\bAssessor [A-Z]{1,2}\b/g, (l) => ctx.labels![l] ?? l) : named) as T;
+  }
   if (Array.isArray(value)) return value.map((v) => unmask(v, ctx)) as T;
   if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, unmask(v, ctx)])) as T;
   return value;

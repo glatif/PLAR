@@ -23,6 +23,12 @@ export function requestText(c: Pick<FullCase, "pathway" | "courses" | "requested
   if (c.pathway === "course") return c.courses.map((k) => `${k.code} ${k.title}`).join(" and ") || "No courses chosen";
   return [c.requested_lower ? `${c.requested_lower} lower-level` : "", c.requested_upper ? `${c.requested_upper} upper-level` : ""].filter(Boolean).join(" and ") + " elective credits";
 }
+/** Open room in the Program Plan, counted from the plan itself (never by AI): the requested courses still to take, or elective credits still to take. */
+export function roomInPlan(c: Pick<FullCase, "pathway" | "courses" | "plan">) {
+  const open = c.plan.filter((p) => p.status === "remaining" && (c.pathway === "course" ? c.courses.some((k) => k.code === p.code) : /elective/i.test(p.area)));
+  const sum = (level: string) => open.filter((p) => p.level === level).reduce((n, p) => n + p.credits, 0);
+  return { lower: sum("lower"), upper: sum("upper") };
+}
 export function creditText(lower?: number | null, upper?: number | null) {
   return [lower ? `${lower} lower-level` : "", upper ? `${upper} upper-level` : ""].filter(Boolean).join(" and ") + (lower || upper ? " credits" : "No credit");
 }

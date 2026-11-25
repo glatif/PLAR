@@ -148,7 +148,6 @@ export async function WorkloadPage({ role }: { viewer: Viewer; role: RoleSlug })
 // ---------------------------------------------------------------------------
 export async function ApprovalTab({ c, role, ai }: Ctx) {
   const [holds, people] = [await holdings(role), await loadAssessors()];
-  const label = names(c, people.map((p) => ({ user_id: p.user_id, name: p.name })));
   const at = c.stage === "approval";
   if (["intake", "readiness", "onboarding", "portfolio", "feedback"].includes(c.stage)) return <Panel><Empty title="Not sent for approval yet">It comes here once the student submits the final portfolio and the advisor finishes the checklist.</Empty></Panel>;
   const eligible = people.filter((p) => p.user_id !== c.advisor_id);
@@ -156,7 +155,7 @@ export async function ApprovalTab({ c, role, ai }: Ctx) {
   return (
     <div className="space-y-6">
       {note?.detail ? <Note><strong>Advisor&rsquo;s note.</strong> {note.detail}</Note> : null}
-      <AiPanel feature="approval" reference={c.reference} runs={c.runs} enabled={ai("approval")} names={label} readOnly={!at} />
+      <AiPanel feature="approval" reference={c.reference} runs={c.runs} enabled={ai("approval")} names={names(c)} readOnly={!at} />
       {at && !c.approved_at ? (holds("approve") ? <Panel title="Approve for assessment?" tone="accent"><StepForm name="approve" values={{ case: c.id }} className="space-y-3"><Field label="Note" hint="Needed if you return it."><Textarea name="note" rows={3} /></Field><div className="flex flex-wrap gap-2"><Submit name="decision" value="approve">Approve</Submit><Submit name="decision" value="return" variant="neutral">Return to the advisor</Submit></div></StepForm></Panel> : <NotHeld step="Approval" />) : null}
       {at && c.approved_at ? (holds("assign") ? (
         <Panel title="Choose the two assessors" tone="accent">

@@ -18,7 +18,10 @@ const browser = await launch();
 let n = 0, failed = 0;
 const ok = (text: string, pass: boolean, detail = "") => { if (!pass) failed += 1; console.log(`  ${pass ? "✓" : "✗"} ${text}${detail ? `  (${detail})` : ""}`); };
 const says = (text: string, pass: boolean, detail = "") => (mock ? console.log(`  –${text} (not judged: stand-in)`) : ok(text, pass, detail));
-const part = (t: string) => console.log(`\n${t}`);
+const times: [string, number][] = [];
+let partStart = Date.now(), partName = "";
+/** Starts a part and notes how long the last one took. */
+const part = (t: string) => { if (partName) times.push([partName, (Date.now() - partStart) / 1000]); partName = t; partStart = Date.now(); if (t) console.log(`\n${t}`); };
 const shot = async (p: Page, name: string) => { if (shots) await p.screenshot({ path: `${shots}/${String(++n).padStart(2, "0")}-${name}.png`, fullPage: true }); };
 const ready = async (p: Page) => { await p.waitForSelector("h1"); await p.waitForFunction(() => !document.querySelector("main .animate-pulse")); await p.waitForLoadState("networkidle", { timeout: 2500 }).catch(() => {}); };
 const open = async (p: Page, path: string) => { await p.goto(APP + path); await ready(p); };
@@ -77,6 +80,7 @@ says("  finds overlapping courses still to take", /COMP 3261|COMP 3611|COMP 2921
 await shot(advisor, "advisor-credit-room-ai");
 await room.panel.getByRole("button", { name: "Use this draft" }).click(); await advisor.waitForTimeout(2500);
 ok("  the draft fills the note", (await advisor.locator("textarea[name=note]").inputValue()).length > 20);
+ok("  the room is counted from the plan: 3 and 3", (await advisor.locator("input[name=lower]").inputValue()) === "3" && (await advisor.locator("input[name=upper]").inputValue()) === "3");
 await press(advisor, "There is room", "Room for");
 
 }
@@ -180,7 +184,7 @@ await open(manager, "/workspace/manager/approvals");
 ok("it's in the approvals list", /Alex Morgan/.test(await body(manager)));
 await tab(manager, "manager", "approval");
 const approval = await ai(manager, "Approval brief");
-ok("  names the assessors", /Jordan Rivera|Kai Thompson/.test(approval.text));
+ok("  names each assessor once", /Jordan Rivera/.test(approval.text) && /Kai Thompson/.test(approval.text) && !/Assessor [A-Z]\b/.test(approval.text));
 await shot(manager, "manager-approval-ai");
 await press(manager, "Approve", "Choose the two assessors");
 const pick = async (name: string, who: string) => { const sel = manager.locator(`select[name=${name}]`); const value = await sel.locator("option").filter({ hasText: who }).first().getAttribute("value"); await sel.selectOption(value!); };
@@ -251,7 +255,7 @@ await autosaved(writer);
 await tab(writer, "assessor", "consensus");
 for (const box of await writer.locator("input[name=courses]").all()) await box.check();
 await writer.fill("input[type=number][name=lower]", "3"); await writer.fill("input[type=number][name=upper]", "3");
-await writer.fill("textarea[name=reason]", "Twelve of thirteen outcomes rated satisfactory or outstanding. The server administration outcome was not substantiated.");
+await writer.fill("textarea[name=reason]", "Twelve of thirteen outcomes rated satisfactory or outstanding. Telling web technologies apart was not substantiated.");
 await press(writer, "Save recommendation", "Recommendation saved.").catch(() => {});
 await writer.waitForTimeout(1500);
 await tab(writer, "assessor", "report");
@@ -299,6 +303,9 @@ ok("the AI activity is there, without content", (mock || /gemini/i.test(await bo
 await shot(admin, "admin-ai-activity");
 
 }
+part("");
+console.log("\nTime at each step (automated, so clicking is instant; a person takes longer)");
+for (const [t, s] of times) console.log(`  ${s.toFixed(0).padStart(4)} s  ${t}`);
 await browser.close();
 if (problems.length) console.log(`\nBrowser errors:\n  ${[...new Set(problems)].join("\n  ")}`);
 console.log(failed ? `\n${failed} failed` : "\nThe whole walk passed");

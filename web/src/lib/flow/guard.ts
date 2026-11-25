@@ -25,10 +25,9 @@ export async function aiOn(): Promise<(f: FeatureKey) => boolean> {
   return (f) => Boolean(data?.enabled && features[f]);
 }
 
-export function names(c: FullCase, people: { user_id: string; name: string }[] = []): Names {
+export function names(c: FullCase): Names {
   return {
     criteria: { ...Object.fromEntries(c.criteria.map((k) => [k.code, c.pathway === "course" ? `${k.code} ${k.title}` : k.title])), ...Object.fromEntries(c.checklist.map((i) => [`check:${i.key}`, i.label])) },
-    people: Object.fromEntries(people.map((p) => [p.user_id.slice(0, 8), p.name])),
   };
 }
 

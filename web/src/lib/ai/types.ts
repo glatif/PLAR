@@ -4,7 +4,7 @@ export type Importance = "high" | "medium" | "low";
 export type Flag = { item: string; why: string; importance: Importance };
 
 export type Outputs = {
-  credit_room: { verdict: "room" | "no_room" | "unclear"; room_lower: number; room_upper: number; summary: string; courses: { code: string; fit: "fits" | "already_counted" | "conflict" | "check"; reason: string }[]; missing: Flag[]; concerns: string[]; questions: string[] };
+  credit_room: { verdict: "room" | "no_room" | "unclear"; summary: string; courses: { code: string; fit: "fits" | "already_counted" | "conflict" | "check"; reason: string }[]; missing: Flag[]; concerns: string[]; questions: string[] };
   recommendation: { suggestion: "proceed" | "strengthen" | "not_now"; confidence: Importance; summary: string; strengths: string[]; gaps: Flag[]; draft_note: string };
   feedback: { summary_draft: string; comments: { criterion_code: string; quote: string; body: string; kind: "encourage" | "develop" | "missing" }[]; missing: Flag[] };
   checklist: { summary: string; items: { key: string; state: "ok" | "issue" | "unclear"; note: string }[] };
