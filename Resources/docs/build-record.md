@@ -2,7 +2,7 @@
 
 What was built, and when. Dates and times are Pacific time. Each **Commit** is a saved version in the GitHub repository (glatif/PLAR). Rows marked *Project log* come from the project's decision log, because that work happened before it was committed.
 
-**As of Tuesday 24 November 2026:** the platform is live at https://plar.airl.ca. Every commit uses synthetic data only.
+**As of Wednesday 25 November 2026:** the platform is live at https://plar.airl.ca. Every commit uses synthetic data only.
 
 ## Record
 
@@ -43,6 +43,8 @@ What was built, and when. Dates and times are Pacific time. Each **Commit** is a
 | | Three months of synthetic activity | 52 cases at every stage, with messages, feedback, ratings, interviews, reports, decisions, concerns and an appeal, and insight charts for the manager and director. | Commit `adcb3bd` |
 | | New logo | The open-book logo replaces the old mark in the app, the design system and the timeline, with a matching favicon and app icons. | Commit `13a71f1` |
 | | Live, and checked as every role | Backed up, then live at plar.airl.ca. Every page opens on desktop and phone without errors, and the case study was walked from the first check to the credit being recorded. AI answers are still to be checked: the AI account reached its monthly spending limit. | Deployed |
+| **Wed 25 Nov 2026** | Real AI tested on the case study | The whole case study was walked on the live site with real AI answers: 8 minutes 23 seconds and $0.28 for 11 AI calls. Nothing identifying was sent. Every answer, time and cost is saved. | Commit `f4f5a1f` |
+| | AI improvements from the test | Credit room is now counted from the Program Plan instead of by AI, assessors are told apart without sending names, and the checks for resume gaps and framework-only evidence are stricter. Re-tested: seven of the eight planted gaps are found in full, and most of the eighth. | Commit `f4f5a1f` |
 
 ## Thursday 19 November 2026 in brief
 
@@ -60,7 +62,6 @@ What was built, and when. Dates and times are Pacific time. Each **Commit** is a
 
 ## Still to do
 
-- **AI answers on the case study**, once the AI account has budget again (resets 1 December).
 - **Confirm with the department:** credit for named courses, AI on real student work, AI help with ratings, and the real readiness questions and standard comments.
 - **Off-server copy of the backups**, and a safe copy of the captures' encryption key.
 - **Sign-in for the lab.** `/verify` and `/testing` are open to anyone with the link until sign-in is added.

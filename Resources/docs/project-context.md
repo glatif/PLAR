@@ -46,6 +46,7 @@ Team-internal notes that keep the project's working context in this folder. They
 | 2026-11-24 | **AI in the flow, through OpenRouter, model `google/gemini-4-hydrogen`**, changeable by an admin. This widens the lab's exception to the "no provider" rule: **synthetic data only** until the department approves AI on real student work. Personal details are masked before sending, `data_collection: "deny"`, the exact text sent is kept, and a person decides every step. **AI rating help is built but off** (Q-SCOPE-2 is unanswered): one switch in Admin → AI settings. | Project lead |
 | 2026-11-24 | **Course-based pathway** added for the case study (credit for COMP 2681 and COMP 3541, judged on learning outcomes). Not in the stakeholders' materials: **a proposal to confirm**. | Project lead |
 | 2026-11-24 | **Logo:** the open book with a star (`Resources/branding/plar-logo.svg`). In the app: white on a tangerine tile. `node Resources/branding/build-icons.mjs` rebuilds the favicon and app icons from it. The two older teal PDFs still carry the old mark. | Project lead |
+| 2026-11-25 | **Real AI test of the case study** passed, with fixes: numbers come from the app, not AI (credit room is counted from the Program Plan); assessors go out as A, B, C. Employer names are still sent: to decide before any real student work. Results in `case-study/results/`. | Project team |
 | 2026-10-22 | Keep **documented facts**, **assumptions** and **proposals** visibly separate in every doc. | Project lead |
 
 ## Key findings to remember
