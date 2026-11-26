@@ -17,6 +17,9 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # PLAR_MICROSOFT=entra once TRU's Microsoft Entra ID is connected in Supabase.
 : "${PLAR_DEMO:=true}"
 : "${PLAR_MICROSOFT:=demo}"
+# Admin → Interview lab (2026-11-26, project lead): sends GEMINI_API_KEY (and optional GEMINI_LIVE_MODEL /
+# GEMINI_PLAN_MODEL) at runtime. Synthetic data only; the key must be on a paid Gemini API project.
+: "${PLAR_INTERVIEW_AI:=true}"
 
 # Key-only, non-interactive: never prompts for or sends a password.
 SSH_OPTS=(

@@ -18,6 +18,7 @@
     "build": "next build"
   },
   "dependencies": {
+    "@google/genai": "3.3.0",
     "@mediapipe/tasks-vision": "^1.2.2",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.0",

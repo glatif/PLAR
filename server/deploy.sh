@@ -4,7 +4,8 @@
 #   hz init plar (first time) -> push code to /opt/projects/plar -> .env.local -> hz rebuild plar
 # From web/.env.local it sends the two public NEXT_PUBLIC_* values and, at runtime only (never a build
 # arg): OPENROUTER_API_KEY and VERIFICATION_AI_MODEL when the lab's AI check is on (PLAR_LAB_AI),
-# DEMO_LOGIN_PASSWORD when demo sign-in is on (PLAR_DEMO), and MICROSOFT_SIGN_IN (PLAR_MICROSOFT).
+# DEMO_LOGIN_PASSWORD when demo sign-in is on (PLAR_DEMO), MICROSOFT_SIGN_IN (PLAR_MICROSOFT), and GEMINI_API_KEY
+# for the interview lab (PLAR_INTERVIEW_AI).
 # No sudo needed.
 set -euo pipefail
 . "$(dirname "$0")/common.sh"
@@ -31,9 +32,13 @@ git -C "$REPO" ls-tree -r HEAD:web --name-only > "$tmp/manifest"
   if [ "$PLAR_DEMO" = true ]; then
     grep -E '^DEMO_LOGIN_PASSWORD=' "$REPO/web/.env.local" >> "$tmp/env" || true
   fi
+  # Interview lab (admin only): the Gemini key, runtime only.
+  if [ "$PLAR_INTERVIEW_AI" = true ]; then
+    grep -E '^(GEMINI_API_KEY|GEMINI_LIVE_MODEL|GEMINI_PLAN_MODEL)=' "$REPO/web/.env.local" >> "$tmp/env" || true
+  fi
   echo "MICROSOFT_SIGN_IN=$PLAR_MICROSOFT" >> "$tmp/env" )
 [ "$(grep -c '^NEXT_PUBLIC_' "$tmp/buildenv")" = 2 ] || { echo "web/.env.local must define NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"; exit 1; }
-echo ":: lab: $PLAR_LAB · AI check: $([ "$PLAR_LAB" = true ] && grep -q '^OPENROUTER_API_KEY=' "$tmp/env" && echo on || echo off) · demo sign-in: $(grep -q '^DEMO_LOGIN_PASSWORD=.' "$tmp/env" && echo on || echo off) · Microsoft: $PLAR_MICROSOFT"
+echo ":: lab: $PLAR_LAB · AI check: $([ "$PLAR_LAB" = true ] && grep -q '^OPENROUTER_API_KEY=' "$tmp/env" && echo on || echo off) · demo sign-in: $(grep -q '^DEMO_LOGIN_PASSWORD=.' "$tmp/env" && echo on || echo off) · Microsoft: $PLAR_MICROSOFT · interview lab: $(grep -q '^GEMINI_API_KEY=.' "$tmp/env" && echo on || echo off)"
 cp "$HERE/plar/.dockerignore" "$tmp/dockerignore"
 
 echo ":: uploading $rev to $TARGET"

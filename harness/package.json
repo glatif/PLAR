@@ -26,7 +26,8 @@
     "local:status": "supabase status --workdir ..",
     "local:env": "supabase status --workdir .. -o env --override-name api.url=NEXT_PUBLIC_SUPABASE_URL --override-name auth.publishable_key=NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
     "local:reset": "supabase db reset --workdir ..",
-    "test:db": "supabase test db --workdir .."
+    "test:db": "supabase test db --workdir ..",
+    "interview-lab": "tsx src/interview-lab.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.0"

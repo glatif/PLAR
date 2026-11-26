@@ -221,3 +221,8 @@ export const FlaskFilled = filled(
   "FlaskFilled",
   <path d="M9 2h6a1 1 0 1 1 0 2v4.38l5.2 9.36A2.2 2.2 0 0 1 18.27 21H5.73a2.2 2.2 0 0 1-1.93-3.26L9 8.38V4a1 1 0 0 1 0-2z" />,
 );
+
+export const MicFilled = filled(
+  "MicFilled",
+  <path d="M12 2a4 4 0 0 0-4 4v6a4 4 0 0 0 8 0V6a4 4 0 0 0-4-4zM6 11a1 1 0 0 0-2 0 8 8 0 0 0 7 7.94V21a1 1 0 1 0 2 0v-2.06A8 8 0 0 0 20 11a1 1 0 1 0-2 0 6 6 0 0 1-12 0z" />,
+);

@@ -1,0 +1,304 @@
+"use client";
+
+import { GoogleGenAI, Modality, type LiveServerMessage, type Session } from "@google/genai";
+import { Download, FileText, Mic, RotateCcw, Square, Upload } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { AlertFilled, AiSparkle } from "@/components/ui/filled-icons";
+import { cn } from "@/lib/cn";
+
+type Question = { theme: string; question: string; follow_up: string };
+type Plan = { id: string; summary: string; opener: string; questions: Question[]; sent: string; masked: number; ms: number };
+type Line = { who: "ai" | "you"; text: string };
+type Phase = "start" | "reading" | "ready" | "connecting" | "live" | "closing" | "done";
+
+// The microphone, resampled to 16 kHz 16-bit PCM in an audio worklet, sent in 40 ms chunks.
+const WORKLET = `
+class Mic extends AudioWorkletProcessor {
+  constructor() { super(); this.step = sampleRate / 16000; this.pos = 0; this.buf = new Int16Array(640); this.n = 0; }
+  process(inputs) {
+    const ch = inputs[0] && inputs[0][0];
+    if (!ch) return true;
+    while (this.pos < ch.length) {
+      const i = Math.floor(this.pos), f = this.pos - i, a = ch[i], b = i + 1 < ch.length ? ch[i + 1] : a;
+      const s = Math.max(-1, Math.min(1, a + (b - a) * f));
+      this.buf[this.n++] = s < 0 ? s * 0x8000 : s * 0x7fff;
+      if (this.n === this.buf.length) { const out = this.buf.slice(); this.port.postMessage(out.buffer, [out.buffer]); this.n = 0; }
+      this.pos += this.step;
+    }
+    this.pos -= ch.length;
+    return true;
+  }
+}
+registerProcessor("plar-mic", Mic);`;
+
+const toBase64 = (buf: ArrayBuffer) => {
+  const bytes = new Uint8Array(buf);
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+};
+const clock = (s: number) => { const t = Math.max(0, Math.ceil(s)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
+
+export function InterviewLab({ voices, ready, model }: { voices: { id: string; label: string }[]; ready: boolean; model: string }) {
+  const [phase, setPhase] = useState<Phase>("start");
+  const [error, setError] = useState("");
+  const [plan, setPlan] = useState<Plan | null>(null);
+  const [voice, setVoice] = useState(voices[0]?.id ?? "");
+  const [name, setName] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [lines, setLines] = useState<Line[]>([]);
+  const [left, setLeft] = useState(120);
+  const [talked, setTalked] = useState(0);
+  const [speaking, setSpeaking] = useState(false);
+  const [level, setLevel] = useState(0);
+  const live = useRef<{ session?: Session; mic?: MediaStream; inCtx?: AudioContext; outCtx?: AudioContext; node?: AudioWorkletNode; sources: AudioBufferSourceNode[]; next: number; timer?: number; raf?: number; start: number; talk: number; hard: number; warned: boolean; micOff: boolean; ended: boolean; kicked: boolean; closed: boolean }>({ sources: [], next: 0, start: 0, talk: 120, hard: 150, warned: false, micOff: false, ended: false, kicked: false, closed: false });
+  const transcript = useRef<HTMLDivElement>(null);
+
+  useEffect(() => () => stop(), []); // stop on leaving the page
+  useEffect(() => { transcript.current?.scrollTo({ top: transcript.current.scrollHeight }); }, [lines]);
+
+  async function read(sample: boolean) {
+    setError(""); setPhase("reading");
+    const form = new FormData();
+    if (sample) form.set("sample", "1");
+    else if (file) form.set("file", file);
+    form.set("name", name);
+    const r = await fetch("/api/interview-lab/prepare", { method: "POST", body: form }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    if (!r?.ok) { setError(j.error ?? "That didn't work. Try again."); setPhase("start"); return; }
+    setPlan(j as Plan); setPhase("ready");
+  }
+
+  const say = (who: Line["who"], raw: string) => { const text = raw.replace(/<[^>]*>/g, ""); if (!text.trim()) return; const split = who === "ai" && take(); setLines((l) => (l.at(-1)?.who === who && !split ? [...l.slice(0, -1), { who, text: l.at(-1)!.text + text }] : [...l, { who, text: text.trimStart() }])); };
+
+  function play(b64: string) {
+    const L = live.current, ctx = L.outCtx;
+    if (!ctx) return;
+    const raw = atob(b64), pcm = new Int16Array(raw.length >> 1);
+    for (let i = 0; i < pcm.length; i++) pcm[i] = raw.charCodeAt(2 * i) | (raw.charCodeAt(2 * i + 1) << 8);
+    const buf = ctx.createBuffer(1, pcm.length, 24000), ch = buf.getChannelData(0);
+    for (let i = 0; i < pcm.length; i++) ch[i] = pcm[i] / 0x8000;
+    const src = ctx.createBufferSource();
+    src.buffer = buf; src.connect(ctx.destination);
+    L.next = Math.max(L.next, ctx.currentTime + 0.02);
+    src.start(L.next); L.next += buf.duration;
+    L.sources.push(src);
+    src.onended = () => { L.sources = L.sources.filter((s) => s !== src); };
+  }
+  function silence() { const L = live.current; for (const s of L.sources) try { s.stop(); } catch {} L.sources = []; L.next = 0; }
+
+  // Each of the interviewer's turns starts a new caption, even with no answer in between.
+  const turnEnded = useRef(false);
+  const take = () => { const t = turnEnded.current; turnEnded.current = false; return t; };
+
+  /** The interviewer opens once the session is connected and set up (the two can arrive in either order). */
+  function kick() {
+    const L = live.current;
+    if (!L.session || !L.start || L.kicked) return;
+    L.kicked = true;
+    L.session.sendRealtimeInput({ text: "(The person has joined and can hear you. Begin.)" });
+  }
+
+  function onMessage(m: LiveServerMessage) {
+    const L = live.current, c = m.serverContent;
+    if (m.setupComplete) {
+      L.start = performance.now();
+      setPhase("live");
+      kick();
+    }
+    if (c?.interrupted) silence();
+    for (const p of c?.modelTurn?.parts ?? []) if (p.inlineData?.data) play(p.inlineData.data);
+    if (c?.outputTranscription?.text) say("ai", c.outputTranscription.text);
+    if (c?.inputTranscription?.text) say("you", c.inputTranscription.text);
+    // After the person's time is up, the session ends once the closing words have played.
+    if (c?.turnComplete) { turnEnded.current = true; if (L.warned) L.closed = true; }
+    if (c?.turnComplete && L.micOff) window.setTimeout(() => finish(), Math.max(0, (L.next - (L.outCtx?.currentTime ?? 0)) * 1000) + 400);
+    if (m.goAway) finish();
+  }
+
+  async function begin() {
+    if (!plan) return;
+    setError(""); setLines([]); setPhase("connecting");
+    const L = live.current;
+    Object.assign(L, { sources: [], next: 0, start: 0, warned: false, micOff: false, ended: false, kicked: false, closed: false });
+    try {
+      // Ask for the microphone first, so a refusal doesn't use up a token.
+      L.mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+      L.outCtx = new AudioContext({ sampleRate: 24000 });
+      L.inCtx = new AudioContext();
+      await L.inCtx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" })));
+      const r = await fetch("/api/interview-lab/token", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: plan.id, voice }) });
+      const t = await r.json();
+      if (!r.ok) throw new Error(t.error ?? "No session.");
+      L.talk = t.talkSeconds; L.hard = t.sessionSeconds;
+      const ai = new GoogleGenAI({ apiKey: t.token, httpOptions: { apiVersion: "v1alpha" } });
+      L.session = await ai.live.connect({
+        model: t.model,
+        config: { responseModalities: [Modality.AUDIO] },
+        callbacks: { onmessage: onMessage, onerror: () => { setError("The connection dropped."); finish(); }, onclose: () => finish() },
+      });
+      kick();
+      const src = L.inCtx.createMediaStreamSource(L.mic);
+      L.node = new AudioWorkletNode(L.inCtx, "plar-mic");
+      let peak = 0;
+      L.node.port.onmessage = (e) => {
+        const chunk = new Int16Array(e.data as ArrayBuffer);
+        for (let i = 0; i < chunk.length; i += 8) peak = Math.max(peak, Math.abs(chunk[i]) / 0x8000);
+        if (!L.micOff && L.start) L.session?.sendRealtimeInput({ audio: { data: toBase64(e.data as ArrayBuffer), mimeType: "audio/pcm;rate=16000" } });
+      };
+      src.connect(L.node);
+      L.timer = window.setInterval(() => {
+        if (!L.start) return;
+        const used = (performance.now() - L.start) / 1000;
+        setLeft(L.talk - used); setTalked(used);
+        if (!L.warned && used >= L.talk - 20) { L.warned = true; L.session?.sendRealtimeInput({ text: "[About 20 seconds left. Let them finish this thought, then thank them warmly and close in one or two sentences.]" }); }
+        if (!L.micOff && used >= L.talk) {
+          L.micOff = true;
+          L.session?.sendRealtimeInput({ audioStreamEnd: true });
+          setPhase("closing");
+          // Already said goodbye after the warning: end once it has finished playing. Otherwise ask for one sentence.
+          if (L.closed) window.setTimeout(() => finish(), Math.max(0, (L.next - (L.outCtx?.currentTime ?? 0)) * 1000) + 400);
+          else L.session?.sendRealtimeInput({ text: "[Time is up. Thank them and say goodbye in one sentence.]" });
+        }
+        if (used >= L.hard) finish();
+      }, 250);
+      const tick = () => {
+        const out = L.outCtx;
+        setSpeaking(!!out && L.next > out.currentTime + 0.05);
+        setLevel((v) => Math.max(peak, v * 0.85)); peak = 0;
+        L.raf = requestAnimationFrame(tick);
+      };
+      tick();
+    } catch (e) {
+      stop();
+      setPhase("ready");
+      setError(e instanceof DOMException && e.name === "NotAllowedError" ? "The microphone is blocked. Allow it for this site and try again." : e instanceof Error ? e.message : "That didn't work.");
+    }
+  }
+
+  function stop() {
+    const L = live.current;
+    window.clearInterval(L.timer); if (L.raf) cancelAnimationFrame(L.raf);
+    try { L.session?.close(); } catch {}
+    L.mic?.getTracks().forEach((t) => t.stop());
+    L.node?.disconnect();
+    L.inCtx?.close().catch(() => {}); L.outCtx?.close().catch(() => {});
+    Object.assign(L, { session: undefined, mic: undefined, inCtx: undefined, outCtx: undefined, node: undefined, sources: [], start: 0 });
+    setSpeaking(false); setLevel(0);
+  }
+  function finish() {
+    const L = live.current;
+    if (L.ended) return;
+    L.ended = true;
+    stop();
+    setPhase("done");
+  }
+
+  const download = () => {
+    const text = lines.map((l) => `${l.who === "ai" ? "Interviewer" : "You"}: ${l.text.trim()}`).join("\n\n");
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([text], { type: "text/plain" })), download: "interview-lab-transcript.txt" });
+    a.click();
+  };
+
+  if (!ready) return <p className="flex items-start gap-2 rounded-md bg-warning-subtle px-4 py-3 text-[14.5px] text-warning"><AlertFilled className="mt-0.5 size-4 shrink-0" />There&rsquo;s no Gemini key on this server yet, so the lab is off.</p>;
+
+  return (
+    <div className="space-y-6">
+      {error ? <p role="alert" className="flex items-start gap-2 rounded-md bg-danger-subtle px-4 py-3 text-[14.5px] text-danger"><AlertFilled className="mt-0.5 size-4 shrink-0" />{error}</p> : null}
+
+      {phase === "start" || phase === "reading" ? (
+        <section className="card space-y-5 p-5 sm:p-6">
+          <div>
+            <h2 className="text-[18px] font-semibold tracking-[-0.015em]">1. The resume</h2>
+            <p className="mt-1 text-[14.5px] leading-[21px] text-label-2">AI reads it and plans questions that draw out real experiences. Names, emails, phone numbers and addresses are taken out first.</p>
+          </div>
+          <label className="flex cursor-pointer flex-col items-center gap-2 rounded-lg border border-dashed border-separator-strong px-4 py-8 text-center hover:bg-surface-2">
+            <Upload className="size-6 text-label-2" />
+            <span className="text-[15px] font-medium">{file ? file.name : "Choose a resume"}</span>
+            <span className="text-[13px] text-label-2">Word (.docx), PDF or text, up to 20 MB</span>
+            <input type="file" accept=".docx,.pdf,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          </label>
+          <label className="block max-w-sm">
+            <span className="text-[14px] font-medium">Their name, to take out <span className="font-normal text-label-2">(optional)</span></span>
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Found from the first line if left empty" className="mt-1.5 h-11 w-full rounded-md bg-surface px-3 text-[15px] shadow-[inset_0_0_0_1px_var(--separator-strong)] focus:outline-none focus:shadow-[inset_0_0_0_2px_var(--accent)]" />
+          </label>
+          <div className="flex flex-wrap gap-3">
+            <Button onClick={() => read(false)} disabled={!file || phase === "reading"}>{phase === "reading" ? "Reading…" : "Read the resume"}</Button>
+            <Button variant="bordered" onClick={() => read(true)} disabled={phase === "reading"}><FileText className="size-4" />Use Alex Morgan&rsquo;s resume</Button>
+          </div>
+          {phase === "reading" ? <p className="flex items-center gap-2 text-[14px] text-label-2"><span className="size-3.5 animate-spin rounded-full border-2 border-current border-r-transparent" />Reading it and planning questions. About 5 to 10 seconds.</p> : null}
+        </section>
+      ) : null}
+
+      {plan && phase !== "start" && phase !== "reading" ? (
+        <section className="card space-y-4 p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="flex items-center gap-2 text-[18px] font-semibold tracking-[-0.015em]"><AiSparkle className="size-[18px] text-accent-text" />What the interviewer will ask about</h2>
+            <span className="text-[13px] text-label-2">Read in {(plan.ms / 1000).toFixed(1)} s · {plan.masked} details taken out</span>
+          </div>
+          <p className="text-[15px] leading-[22px]">{plan.summary}</p>
+          <ol className="space-y-2.5">
+            {plan.questions.map((q, i) => (
+              <li key={i} className="flex gap-3 text-[14.5px] leading-[21px]">
+                <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[12px] font-semibold text-accent-ink">{i + 1}</span>
+                <span><span className="font-medium">{q.theme}.</span> {q.question} <span className="text-label-2">Then: {q.follow_up}</span></span>
+              </li>
+            ))}
+          </ol>
+          <details className="text-[13.5px]"><summary className="cursor-pointer font-medium text-accent-text">See exactly what was sent</summary><pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-fill-1 p-3 text-[12.5px] leading-[18px]">{plan.sent}</pre></details>
+        </section>
+      ) : null}
+
+      {plan && (phase === "ready" || phase === "connecting") ? (
+        <section className="card space-y-4 p-5 sm:p-6">
+          <h2 className="text-[18px] font-semibold tracking-[-0.015em]">2. The conversation</h2>
+          <p className="text-[14.5px] leading-[21px] text-label-2">Two minutes, spoken. The interviewer starts. Headphones give the best sound; you can talk over it to interrupt.</p>
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="block">
+              <span className="text-[14px] font-medium">Voice</span>
+              <select value={voice} onChange={(e) => setVoice(e.target.value)} className="mt-1.5 block h-11 rounded-md bg-surface px-3 text-[15px] shadow-[inset_0_0_0_1px_var(--separator-strong)]">{voices.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}</select>
+            </label>
+            <Button size="lg" onClick={begin} disabled={phase === "connecting"}><Mic className="size-5" />{phase === "connecting" ? "Connecting…" : "Start the two minutes"}</Button>
+            <Button variant="plain" onClick={() => { setPlan(null); setFile(null); setPhase("start"); }}>Another resume</Button>
+          </div>
+        </section>
+      ) : null}
+
+      {phase === "live" || phase === "closing" || phase === "done" ? (
+        <section className="card p-5 sm:p-6">
+          <div className="flex flex-col items-center gap-4 py-2 text-center">
+            {phase !== "done" ? (
+              <>
+                <div className="relative flex size-36 items-center justify-center">
+                  <span className={cn("absolute inset-0 rounded-full bg-accent-soft transition-transform duration-150", speaking && "animate-pulse")} style={{ transform: `scale(${0.75 + Math.min(1, speaking ? 0.6 : level * 2.5) * 0.25})` }} />
+                  <span className={cn("relative flex size-24 items-center justify-center rounded-full text-on-accent shadow-[0_6px_24px_rgba(194,85,10,0.35)] transition-colors", speaking ? "bg-accent" : "bg-accent-hover")}>{speaking ? <AiSparkle className="size-9" /> : <Mic className="size-9" />}</span>
+                </div>
+                <p className="text-[15px] font-medium" aria-live="polite">{phase === "closing" ? "Time's up. Saying goodbye…" : speaking ? "Speaking" : "Listening"}</p>
+                <p className={cn("font-mono text-[28px] tabular-nums tracking-tight", left <= 20 && "text-accent-text")}>{clock(left)}</p>
+                <Button variant="destructive" onClick={finish}><Square className="size-4" />End now</Button>
+              </>
+            ) : (
+              <>
+                <p className="text-[18px] font-semibold">Finished · {clock(Math.min(talked, 999))} talked</p>
+                <div className="flex flex-wrap justify-center gap-3">
+                  <Button onClick={() => setPhase("ready")}><RotateCcw className="size-4" />Talk again</Button>
+                  <Button variant="bordered" onClick={download} disabled={!lines.length}><Download className="size-4" />Transcript</Button>
+                  <Button variant="plain" onClick={() => { setPlan(null); setFile(null); setLines([]); setPhase("start"); }}>Another resume</Button>
+                </div>
+              </>
+            )}
+          </div>
+          <div ref={transcript} className="mt-5 max-h-80 space-y-3 overflow-y-auto border-t border-separator pt-4" aria-label="Transcript">
+            {lines.length ? lines.map((l, i) => (
+              <div key={i} className={cn("flex", l.who === "you" && "justify-end")}>
+                <p className={cn("max-w-[85%] rounded-2xl px-3.5 py-2 text-[14.5px] leading-[21px]", l.who === "ai" ? "bg-fill-1" : "bg-accent-soft text-accent-ink")}><span className="sr-only">{l.who === "ai" ? "Interviewer: " : "You: "}</span>{l.text}</p>
+              </div>
+            )) : <p className="text-center text-[14px] text-label-2">{phase === "done" ? "Nothing was said." : "The words appear here as you talk."}</p>}
+          </div>
+          <p className="mt-3 text-[12px] text-label-2">{model} · captions are automatic and can be wrong.</p>
+        </section>
+      ) : null}
+    </div>
+  );
+}

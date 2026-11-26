@@ -6,8 +6,8 @@ export const APP = process.env.PLAR_APP_URL ?? "http://localhost:3100";
 export type Who = keyof typeof demoUsers;
 export const problems: string[] = [];
 
-export async function launch(): Promise<Browser> {
-  return chromium.launch({ channel: "chrome" });
+export async function launch(args: string[] = []): Promise<Browser> {
+  return chromium.launch({ channel: "chrome", args });
 }
 
 const pages = new Map<string, Page>();

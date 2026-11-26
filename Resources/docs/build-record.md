@@ -46,6 +46,7 @@ What was built, and when. Dates and times are Pacific time. Each **Commit** is a
 | **Wed 25 Nov 2026** | Real AI tested on the case study | The whole case study was walked on the live site with real AI answers: 8 minutes 23 seconds and $0.28 for 11 AI calls. Nothing identifying was sent. Every answer, time and cost is saved. | Commit `f4f5a1f` |
 | | AI improvements from the test | Credit room is now counted from the Program Plan instead of by AI, assessors are told apart without sending names, and the checks for resume gaps and framework-only evidence are stricter. Re-tested: seven of the eight planted gaps are found in full, and most of the eighth. | Commit `f4f5a1f` |
 | **Thu 26 Nov 2026** | Testing page for the admin | A new Testing page in the admin panel: download every case-study file, save a snapshot of a demo case at any stage, erase it completely, and load it back with its files, or start the case study again from the beginning in one click. Only demo accounts can be touched, and every action is logged. | Deployed |
+| | Interview lab for the admin | Give a resume, and AI picks out the experiences worth talking about and plans questions. Then a two-minute spoken conversation with a live AI voice follows, with captions. It asks one question at a time, follows up on what was said, never judges, and closes on time by itself. Tested end to end with a spoken answer. About 4 cents a try. | Deployed |
 
 ## Thursday 19 November 2026 in brief
 
