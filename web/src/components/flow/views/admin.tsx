@@ -5,6 +5,8 @@ import { Bars, Tiles } from "@/components/flow/charts";
 import { CaseList } from "@/components/flow/case-list";
 import { Field, Input, StepForm, Submit } from "@/components/flow/form";
 import { Note, PageHeader, Panel } from "@/components/flow/ui";
+import { headings, Markdown, slug } from "@/components/flow/markdown";
+import { manualTesting } from "@/content/docs";
 import { saveWorkflow } from "@/app/workspace/flow-actions";
 import { aiAvailable, listModels } from "@/lib/ai/openrouter";
 import { featureInfo, type FeatureKey } from "@/lib/ai/types";
@@ -77,6 +79,23 @@ export async function AdminWorkflow() {
           <Submit>Save workflow</Submit>
         </StepForm>
       </Panel>
+    </div>
+  );
+}
+
+const guides = [{ key: "testing", title: "Testing PLAR by hand", about: "Alex Morgan's case from the first request to credit on the transcript, as every role, with spot checks, access checks, admin settings and the phone layout.", text: manualTesting }];
+export async function AdminDocs() {
+  const doc = guides[0];
+  const sections = headings(doc.text);
+  return (
+    <div className="space-y-6">
+      <PageHeader eyebrow="Admin · Documentation" title="Documentation" lead="Guides for the people who run and test PLAR." />
+      <Panel>
+        <p className="text-[17px] font-semibold">{doc.title}</p>
+        <p className="mt-1 text-[14.5px] leading-[21px] text-label-2">{doc.about}</p>
+        <nav aria-label="Sections" className="mt-4 flex flex-wrap gap-2">{sections.map((s) => <a key={s} href={`#${slug(s)}`} className="inline-flex h-9 items-center rounded-full bg-fill-1 px-3.5 text-[13.5px] font-medium hover:bg-fill-2">{s.replace(/^Part [A-F]\.\s*/, "")}</a>)}</nav>
+      </Panel>
+      <article className="card p-5 sm:p-8"><Markdown text={doc.text.replace(/^# .*\n+/, "")} /></article>
     </div>
   );
 }

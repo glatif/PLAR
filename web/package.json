@@ -4,7 +4,6 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
@@ -13,7 +12,10 @@
     "setup:verification": "node scripts/setup-verification.mjs",
     "postinstall": "node scripts/setup-verification.mjs",
     "assets:verification": "MAKE_ASSETS=1 vitest run tests/verification/make-assets.test.ts",
-    "dev:phone": "node scripts/dev-https.mjs"
+    "dev:phone": "node scripts/dev-https.mjs",
+    "docs": "node scripts/sync-docs.mjs",
+    "prebuild": "node scripts/sync-docs.mjs",
+    "build": "next build"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "^1.2.2",

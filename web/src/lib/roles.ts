@@ -153,6 +153,7 @@ export const roleConfigs: Record<RoleSlug, RoleConfig> = {
       item("admin", "ai-activity", "AI activity", ChartColumn, ChartFilled),
       item("admin", "workflow", "Workflow", SlidersVertical, SlidersFilled),
       item("admin", "microsoft", "Microsoft sign-in", LockKeyhole, LockFilled),
+      item("admin", "docs", "Documentation", BookOpen, BookFilled),
       { label: "Test identity check", href: "/verify", icon: ScanFace, iconSelected: IdCardFilled },
       identityChecks,
     ],
