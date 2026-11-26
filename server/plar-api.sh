@@ -80,8 +80,11 @@ case "${1:-}" in
     [ "$code" = "200" ] && echo "✓ https://$PLAR_API_DOMAIN answers (auth health $code)" || { echo "! https://$PLAR_API_DOMAIN/auth/v1/health returned $code"; exit 1; }
     ;;
   microsoft)
-    # TRU Microsoft Entra ID for "Sign in with Microsoft". Run in your own terminal:
-    #   ./plar-api.sh microsoft          asks for the tenant ID, client ID and secret (secret not shown)
+    # "Sign in with Microsoft" (Microsoft Entra ID). Run in your own terminal:
+    #   ./plar-api.sh microsoft          asks for the tenant, client ID and secret (secret not shown)
+    # The tenant is TRU's Directory ID (TRU accounts only), or for testing with a personal Microsoft account
+    # (outlook.com, hotmail.com): "consumers" (personal accounts only) or "common" (work, school and personal).
+    # Sign-up stays off either way: only people added in Admin → People, with the same email, get in.
     #   ./plar-api.sh microsoft status   is Microsoft switched on in PLAR's Supabase?
     #   ./plar-api.sh microsoft off      switch it off again
     # Values can also come from AZURE_TENANT_ID / AZURE_CLIENT_ID / AZURE_SECRET in the environment.
@@ -95,11 +98,11 @@ case "${1:-}" in
         sleep 5; settings ;;
       on)
         tenant=${AZURE_TENANT_ID:-}; client=${AZURE_CLIENT_ID:-}; secret=${AZURE_SECRET:-}
-        [ -n "$tenant" ] || read -rp "TRU tenant ID (Directory ID): " tenant
+        [ -n "$tenant" ] || read -rp "Tenant: TRU's Directory ID, or consumers / common for personal accounts: " tenant
         [ -n "$client" ] || read -rp "PLAR app's Application (client) ID: " client
         [ -n "$secret" ] || { read -rsp "Client secret VALUE (not shown as you type): " secret; echo; }
         guid='^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$'
-        [[ $tenant =~ $guid ]] || { echo "The tenant ID should look like 1a2b3c4d-…-…-…-123456789abc"; exit 1; }
+        [[ $tenant =~ $guid || $tenant =~ ^(common|consumers|organizations)$ ]] || { echo "The tenant should be a Directory ID like 1a2b3c4d-…-…-…-123456789abc, or consumers, common or organizations"; exit 1; }
         [[ $client =~ $guid ]] || { echo "The client ID should look like 1a2b3c4d-…-…-…-123456789abc"; exit 1; }
         [ ${#secret} -ge 10 ] && [[ $secret != *"'"* ]] || { echo "That doesn't look like a client secret value (use the Value, not the Secret ID)."; exit 1; }
         printf '%s\n%s\n%s\n' "$tenant" "$client" "$secret" | run "set -e; cd $DIR; read -r t; read -r c; read -r s

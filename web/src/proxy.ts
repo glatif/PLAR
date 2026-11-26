@@ -34,8 +34,13 @@ export async function proxy(request: NextRequest) {
   };
 
   if (!user && (pathname.startsWith("/workspace") || pathname.startsWith("/account"))) return redirectTo("/sign-in");
-  // Someone with a temporary password (new account or admin reset) chooses their own before anything else.
-  if (user?.app_metadata?.must_change_password === true && pathname.startsWith("/workspace")) return redirectTo("/account/password");
+  // Someone with a temporary password (new account or admin reset) chooses their own before anything else,
+  // but only when they signed in with it: signing in with Microsoft needs no PLAR password.
+  if (user?.app_metadata?.must_change_password === true && pathname.startsWith("/workspace")) {
+    const { data } = await supabase.auth.getClaims();
+    const amr = (data?.claims?.amr ?? []) as { method?: string }[];
+    if (!amr.some((a) => a.method === "oauth" || a.method === "sso/saml")) return redirectTo("/account/password");
+  }
   if (user && pathname === "/sign-in") return redirectTo("/workspace");
   return response;
 }
