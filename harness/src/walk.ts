@@ -23,6 +23,21 @@ let partStart = Date.now(), partName = "";
 /** Starts a part and notes how long the last one took. */
 const part = (t: string) => { if (partName) times.push([partName, (Date.now() - partStart) / 1000]); partName = t; partStart = Date.now(); if (t) console.log(`\n${t}`); };
 const shot = async (p: Page, name: string) => { if (shots) await p.screenshot({ path: `${shots}/${String(++n).padStart(2, "0")}-${name}.png`, fullPage: true }); };
+const filmDir = process.argv.includes("--film") ? process.argv[process.argv.indexOf("--film") + 1] : null;
+if (filmDir) mkdirSync(filmDir, { recursive: true });
+/** --film: a viewport picture for the video, with the given part of the page near the top. */
+async function film(p: Page, name: string, focus?: string | ReturnType<Page["locator"]>) {
+  if (!filmDir) return;
+  await p.evaluate(() => window.scrollTo(0, 0));
+  if (focus) {
+    const el = typeof focus === "string" ? p.locator("main").getByText(focus).filter({ visible: true }).first() : focus.first();
+    await el.evaluate((e) => { const y = e.getBoundingClientRect().top + window.scrollY - 92; window.scrollTo(0, Math.max(0, y)); }).catch(() => {});
+  }
+  await p.mouse.move(1430, 890);
+  await p.waitForTimeout(700);
+  await p.screenshot({ path: `${filmDir}/${name}.png` });
+}
+const aiPanel = (p: Page, label: string) => p.locator(`section[aria-label="${label} (AI)"]`);
 const ready = async (p: Page) => { await p.waitForSelector("h1"); await p.waitForFunction(() => !document.querySelector("main .animate-pulse")); await p.waitForLoadState("networkidle", { timeout: 2500 }).catch(() => {}); };
 const open = async (p: Page, path: string) => { await p.goto(APP + path); await ready(p); };
 const tab = (p: Page, role: string, t: string) => open(p, `/workspace/${role}/cases/${REF}?tab=${t}`);
@@ -74,11 +89,16 @@ ok("the student can't open the manager's workspace", student.url().includes("/wo
 if (from <= 1) {
 part("1. Credit room (advisor)");
 await tab(advisor, "advisor", "plan");
+await film(advisor, "advisor-plan-top");
 const room = await ai(advisor, "Credit-room check");
 says("  finds that COMP 2231 isn't finished", /COMP 2231/.test(room.text));
 says("  finds overlapping courses still to take", /COMP 3261|COMP 3611|COMP 2921/.test(room.text));
 await shot(advisor, "advisor-credit-room-ai");
+await film(advisor, "credit-room-ai", aiPanel(advisor, "Credit-room check"));
+await film(advisor, "credit-room-plan", "Program Plan");
+await film(advisor, "credit-room-courses", "COMP 2681 · Web Site Design and Development");
 await room.panel.getByRole("button", { name: "Use this draft" }).click(); await advisor.waitForTimeout(2500);
+await film(advisor, "credit-room-form", "Is there room for PLAR credit?");
 ok("  the draft fills the note", (await advisor.locator("textarea[name=note]").inputValue()).length > 20);
 ok("  the room is counted from the plan: 3 and 3", (await advisor.locator("input[name=lower]").inputValue()) === "3" && (await advisor.locator("input[name=upper]").inputValue()) === "3");
 await press(advisor, "There is room", "Room for");
@@ -91,6 +111,8 @@ await upload(student, section(student, "Resume"), `${FILES}/Resume.docx`);
 ok("the Word resume was read", await student.getByText("Open your resume").waitFor().then(() => true, () => false));
 await press(student, "Fill with the case study", /48 of 48 answered/);
 await shot(student, "student-readiness");
+await film(student, "student-readiness-top");
+await film(student, "student-questionnaire", "Readiness questionnaire");
 await press(student, "Send to your advisor", /^Sent/);
 
 }
@@ -100,8 +122,10 @@ await tab(advisor, "advisor", "readiness");
 const rec = await ai(advisor, "Readiness recommendation");
 says("  notices the resume gap in 2021", /2021/.test(rec.text));
 await shot(advisor, "advisor-recommendation-ai");
+await film(advisor, "recommendation-ai", aiPanel(advisor, "Readiness recommendation"));
 await rec.panel.getByRole("button", { name: "Use this draft" }).click(); await advisor.waitForTimeout(2500);
 await advisor.getByText("Go ahead", { exact: true }).first().click();
+await film(advisor, "recommendation-form", "Your recommendation");
 await press(advisor, "Send recommendation", "Waiting for the student's choice.");
 
 }
@@ -110,6 +134,7 @@ part("4. Choice, statement, fee (student and advisor)");
 await open(student, "/workspace/student/readiness");
 await press(student, "Go ahead", "Before your portfolio opens");
 await student.fill("input[name=name]", "Alex Morgan");
+await film(student, "student-statement", "Before your portfolio opens");
 await press(student, "Sign the statement", /Signed .* as Alex Morgan/);
 await open(advisor, `/workspace/advisor/cases/${REF}`);
 await advisor.locator("input[name=fee]").check(); await advisor.locator("input[name=registered]").check();
@@ -124,6 +149,12 @@ await upload(student, section(student, "Evidence"), [`${FILES}/evidence/01-Desig
 await press(student, "Fill with the case study", /sample sections added/);
 ok("every part is started", /5 of 5 parts started/.test(await body(student)), (await body(student)).match(/\d of 5 parts started · \d+ pieces/)?.[0]);
 await shot(student, "student-portfolio");
+await film(student, "student-portfolio-top");
+await film(student, "student-portfolio-outcomes", "Demonstration of Learning");
+await film(student, "student-portfolio-evidence", student.locator("main h2", { hasText: /^Evidence$/ }));
+await student.getByRole("link", { name: /Understand the main areas/ }).first().click().catch(() => {}); await ready(student);
+await film(student, "student-outcome-editor");
+await open(student, "/workspace/student/portfolio");
 await student.getByRole("link", { name: /3541-2|administration|tools/i }).first().click().catch(() => {}); await ready(student);
 await open(student, "/workspace/student/portfolio");
 await press(student, "Send for feedback", "Your advisor is reading it");
@@ -135,21 +166,29 @@ part("6. First feedback round (advisor, with AI)");
 await tab(advisor, "advisor", "feedback");
 const fb = await ai(advisor, "Feedback first pass");
 says("  notices outcome 3541-2", /3541-2|server and client|3541/.test(fb.text));
+await film(advisor, "feedback-ai", aiPanel(advisor, "Feedback first pass"));
 await fb.panel.getByRole("button", { name: "Add to the round" }).click();
 await advisor.getByText(/AI suggestions to decide on/).waitFor(); await advisor.waitForLoadState("networkidle", { timeout: 2500 }).catch(() => {});
+await film(advisor, "feedback-suggestions", "AI suggestions to decide on");
 const suggestions = Number((await body(advisor)).match(/AI suggestions to decide on \((\d+)\)/)?.[1] ?? 0);
 ok("  suggestions wait for a decision", suggestions >= 6, `${suggestions}`);
 await open(student, "/workspace/student/feedback");
 ok("  the student sees none of it yet", !/Comment|Keep doing this|Say more/.test(await body(student)));
 for (let i = 0; i < 4; i += 1) { await button(advisor, "Keep").click(); await advisor.waitForTimeout(1800); }
 for (let i = 0; i < 2; i += 1) { await button(advisor, "Dismiss").click(); await advisor.waitForTimeout(1800); }
+await film(advisor, "feedback-decided", "Your comments");
 await shot(advisor, "advisor-feedback-ai");
+await film(advisor, "feedback-release", "Release the feedback");
 await button(advisor, "Release feedback").click();
 await advisor.waitForTimeout(4000);
 await open(student, "/workspace/student/feedback");
 const comments = await student.getByRole("button", { name: "Mark as done" }).count();
 ok("the student sees only what was kept", comments >= 4 && comments < suggestions, `${comments} of ${suggestions}`);
 await shot(student, "student-feedback");
+await film(student, "student-feedback");
+await student.locator("main a[href*='/workspace/student/portfolio/']").first().click().catch(() => {}); await ready(student);
+await film(student, "student-feedback-passage");
+await open(student, "/workspace/student/feedback");
 await press(student, "Mark as done", "Done · undo");
 
 }
@@ -173,6 +212,8 @@ await tab(advisor, "advisor", "checklist");
 const check = await ai(advisor, "Final checklist");
 says("  finds the missing student number", /student number|T-ID|cover/i.test(check.text));
 await shot(advisor, "advisor-checklist-ai");
+await film(advisor, "checklist-ai", aiPanel(advisor, "Final checklist"));
+await film(advisor, "checklist-items", "Final checklist");
 for (const item of await advisor.locator("main form:has(input[name=key])").all()) { await item.locator("label").filter({ hasText: "OK" }).click(); await autosaved(advisor); }
 await press(advisor, "Send for approval", "Final checklist").catch(() => {});
 await advisor.waitForTimeout(3000);
@@ -186,9 +227,12 @@ await tab(manager, "manager", "approval");
 const approval = await ai(manager, "Approval brief");
 ok("  names each assessor once", /Jordan Rivera/.test(approval.text) && /Kai Thompson/.test(approval.text) && !/Assessor [A-Z]\b/.test(approval.text));
 await shot(manager, "manager-approval-ai");
+await film(manager, "approval-ai", aiPanel(manager, "Approval brief"));
+await film(manager, "approval-assessors", "Assessor fit");
 await press(manager, "Approve", "Choose the two assessors");
 const pick = async (name: string, who: string) => { const sel = manager.locator(`select[name=${name}]`); const value = await sel.locator("option").filter({ hasText: who }).first().getAttribute("value"); await sel.selectOption(value!); };
 await pick("chair", "Jordan Rivera"); await pick("writer", "Kai Thompson");
+await film(manager, "approval-assign", "Choose the two assessors");
 await press(manager, "Assign assessors", "Assessors");
 await manager.waitForTimeout(2000);
 
@@ -207,9 +251,15 @@ const map = await ai(chair, "Evidence map");
 says("  flags 3541-2 as thin", /3541-2/.test(map.text));
 says("  gives no ratings", !/\b(rated?|rating|score)\b.{0,20}\b(O|S|I)\b/.test(map.text));
 await shot(chair, "assessor-evidence-map");
+await film(chair, "evidence-map", aiPanel(chair, "Evidence map"));
+await aiPanel(chair, "Evidence map").locator("summary", { hasText: "See exactly what was sent" }).click().catch(() => {});
+await film(chair, "masked-text", aiPanel(chair, "Evidence map").locator("pre"));
+await aiPanel(chair, "Evidence map").locator("summary", { hasText: "See exactly what was sent" }).click().catch(() => {});
 ok("thirteen outcomes rated by the chair", (await rate(chair, ["S", "O", "S", "S", "S", "I", "S", "O", "S", "S", "S", "S", "S"])) === 13);
+await film(chair, "worksheet", "Rubric worksheet");
 await press(chair, "Submit my ratings", "Your ratings are submitted");
 await open(manager, `/workspace/manager/cases/${REF}?tab=ratings`);
+await film(manager, "ratings-private");
 ok("the manager can't see ratings while one is out", /Still private/.test(await body(manager)));
 await tab(writer, "assessor", "prepare");
 ok("the writer can't see the chair's ratings yet", /Opens when you've both submitted/.test(await body(writer)) && !/side by side/.test(await body(writer)));
@@ -223,6 +273,9 @@ await button(writer, "Add").click(); await writer.waitForTimeout(2500);
 const choose = await writer.getByRole("button", { name: "Use this question" }).count();
 for (let i = 0; i < Math.min(choose, 2); i += 1) { await writer.getByRole("button", { name: "Use this question" }).first().click(); await writer.waitForTimeout(2000); }
 await shot(writer, "assessor-prepare");
+await film(writer, "prepare-compare");
+await film(writer, "prepare-questions-ai", aiPanel(writer, "Interview questions"));
+await film(writer, "prepare-questions", writer.locator("main h2", { hasText: /^Interview questions$/ }));
 void q;
 await press(writer, "I’m ready", "You’re ready.");
 await tab(chair, "assessor", "prepare");
@@ -233,6 +286,7 @@ if (from <= 11) {
 part("11. Interview (advisor and assessors)");
 await tab(advisor, "advisor", "interview");
 await advisor.fill("input[name=at]", "2026-12-03T10:00");
+await film(advisor, "interview-book", "Book the interview");
 await press(advisor, "Book interview", "Interview booked");
 ok("booked in Pacific time", /10:00 a\.m\./.test(await body(advisor)));
 await open(student, "/workspace/student/interview");
@@ -240,6 +294,7 @@ ok("the student sees the time", /10:00 a\.m\./.test(await body(student)));
 await tab(chair, "assessor", "interview");
 ok("the interview can't finish before identity is confirmed", await button(chair, "Interview completed").isDisabled());
 await tab(advisor, "advisor", "interview");
+await film(advisor, "interview-identity", "Confirm the student's identity");
 await press(advisor, "Identity confirmed", /Confirmed: Photo ID/);
 await tab(chair, "assessor", "interview");
 await chair.locator("main form:has(textarea[name=body]) textarea").first().fill("Explained the food-bank rebuild and what changed afterwards."); await autosaved(chair);
@@ -253,9 +308,10 @@ await tab(writer, "assessor", "consensus");
 for (const [i, f] of (await writer.locator("main form:has(input[name=criterion])").all()).entries()) { await f.locator("label").filter({ hasText: new RegExp(`^${i === 5 ? "I" : i % 4 ? "S" : "O"}$`) }).first().click(); await writer.waitForTimeout(900); }
 await autosaved(writer);
 await tab(writer, "assessor", "consensus");
+await film(writer, "final-ratings");
 for (const box of await writer.locator("input[name=courses]").all()) await box.check();
 await writer.fill("input[type=number][name=lower]", "3"); await writer.fill("input[type=number][name=upper]", "3");
-await writer.fill("textarea[name=reason]", "Twelve of thirteen outcomes rated satisfactory or outstanding. Telling web technologies apart was not substantiated.");
+await writer.fill("textarea[name=reason]", filmDir ? "Twelve of thirteen outcomes rated satisfactory or outstanding. The server administration outcome was not substantiated." : "Twelve of thirteen outcomes rated satisfactory or outstanding. Telling web technologies apart was not substantiated.");
 await press(writer, "Save recommendation", "Recommendation saved.").catch(() => {});
 await writer.waitForTimeout(1500);
 await tab(writer, "assessor", "report");
@@ -263,6 +319,8 @@ const draft = await ai(writer, "Report draft");
 await draft.panel.getByRole("button", { name: "Use this draft" }).click(); await writer.waitForTimeout(3000);
 ok("  the draft fills the report", (await writer.locator("textarea[name=summary]").inputValue()).length > 100);
 await shot(writer, "assessor-report-draft");
+await film(writer, "report-draft-ai", aiPanel(writer, "Report draft"));
+await film(writer, "report-draft-form", writer.locator("main h2", { hasText: /^Assessment report$/ }));
 await press(writer, "Send to the chair", "With the chair");
 await tab(chair, "assessor", "report");
 await press(chair, "Submit the report"); await chair.waitForTimeout(3000);
@@ -276,10 +334,13 @@ await press(advisor, "Log the report"); await advisor.waitForTimeout(2500);
 await tab(manager, "manager", "report");
 await ai(manager, "Report check");
 await shot(manager, "manager-report-check");
+await film(manager, "report-check", aiPanel(manager, "Report check"));
 await press(manager, "Endorse"); await manager.waitForTimeout(3000);
 await tab(director, "director", "decision");
 await ai(director, "Decision brief");
 await shot(director, "director-decision-brief");
+await film(director, "decision-ai", aiPanel(director, "Decision brief"));
+await film(director, "decision-form", "Recommended by the assessors");
 await director.fill("textarea[name=reason]", "I agree with the assessors' recommendation.");
 await press(director, "Record the decision", "Release the result");
 await open(student, "/workspace/student/result");
@@ -289,7 +350,10 @@ await press(director, "Release the result", /Released/);
 await open(student, "/workspace/student/result");
 ok("the student sees the result", /3 lower-level and 3 upper-level credits/.test(await body(student)));
 await shot(student, "student-result");
+await film(student, "student-result");
+await film(student, "student-result-ratings", student.locator("main h2", { hasText: /^Ratings$/ }));
 await tab(advisor, "advisor", "result");
+await film(advisor, "credit-request", "Credit entry");
 await press(advisor, /sent this to Records/, "Records has entered the credit");
 await press(advisor, "Records has entered the credit"); await advisor.waitForTimeout(3000);
 await open(advisor, `/workspace/advisor/cases/${REF}`);

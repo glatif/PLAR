@@ -16,7 +16,8 @@ export async function as(browser: Browser, who: Who, width = 1280): Promise<Page
   const key = `${who}-${width}`;
   const have = pages.get(key);
   if (have) return have;
-  const context = await browser.newContext({ viewport: { width, height: 900 } });
+  // PLAR_FILM=1: the size and sharpness the video needs (1440x900 at 2x).
+  const context = await browser.newContext(process.env.PLAR_FILM ? { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 } : { viewport: { width, height: 900 } });
   const page = await context.newPage();
   page.setDefaultTimeout(30_000);
   page.on("pageerror", (e) => problems.push(`${who}: ${page.url()}: ${e.message.slice(0, 200)}`));
