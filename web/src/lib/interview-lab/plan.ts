@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { GoogleGenAI, Modality, type LiveConnectConfig } from "@google/genai";
+import { createPartFromUri, FileState, GoogleGenAI, MediaResolution, Modality, ThinkingLevel, type GenerateContentConfig, type LiveConnectConfig } from "@google/genai";
 import { mask } from "@/lib/ai/mask";
 
 // The interview lab (Admin → Interview lab): someone gives a resume, AI reads it (masked) and plans questions
@@ -23,10 +23,17 @@ export const VOICES = [
 ] as const;
 
 export const geminiReady = () => Boolean(process.env.GEMINI_API_KEY);
+/** Lowest thinking the model accepts: MINIMAL, then LOW, then the model's default. */
+async function lowThinking<T>(run: (thinking: GenerateContentConfig["thinkingConfig"]) => Promise<T>): Promise<T> {
+  for (const level of [ThinkingLevel.MINIMAL, ThinkingLevel.LOW]) {
+    try { return await run({ thinkingLevel: level }); } catch (e) { if (!/thinking/i.test(e instanceof Error ? e.message : "")) throw e; }
+  }
+  return run(undefined);
+}
 const client = (v1alpha = false) => new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY!, ...(v1alpha ? { httpOptions: { apiVersion: "v1alpha" } } : {}) });
 
 export type Question = { theme: string; question: string; follow_up: string };
-export type Plan = { id: string; summary: string; opener: string; questions: Question[]; sent: string; masked: number; ms: number; created: number };
+export type Plan = { id: string; summary: string; opener: string; questions: Question[]; sent: string; masked: number; ms: number; created: number; who: string };
 
 // Plans live in memory for an hour: the token step looks them up, so the browser can't change the instructions.
 const store: Map<string, Plan> = ((globalThis as { __interviewPlans?: Map<string, Plan> }).__interviewPlans ??= new Map());
@@ -72,11 +79,9 @@ Plan a two-minute spoken conversation for a prior-learning interview: it should 
 Choose the three to five most promising experiences in the resume: a project, a responsibility, a change of direction, teaching or helping others, a problem they solved. Avoid yes/no questions, questions about dates or titles, and anything about personal life, health, age or background. Plain, friendly wording that's easy to answer out loud.`;
   const started = Date.now();
   const ai = client();
-  const ask = (thinking: boolean) =>
-    ai.models.generateContent({ model: PLAN_MODEL, contents: prompt, config: { responseMimeType: "application/json", responseJsonSchema: schema, ...(thinking ? { thinkingConfig: { thinkingBudget: 0 } } : {}) } });
-  const reply = await ask(true).catch((e: Error) => (/thinking/i.test(e.message) ? ask(false) : Promise.reject(e)));
+  const reply = await lowThinking((thinkingConfig) => ai.models.generateContent({ model: PLAN_MODEL, contents: prompt, config: { responseMimeType: "application/json", responseJsonSchema: schema, thinkingConfig } }));
   const out = JSON.parse(reply.text ?? "{}") as { summary: string; opener: string; questions: Question[] };
-  const plan: Plan = { id: randomUUID(), summary: out.summary, opener: out.opener, questions: (out.questions ?? []).slice(0, 5), sent, masked: count, ms: Date.now() - started, created: Date.now() };
+  const plan: Plan = { id: randomUUID(), summary: out.summary, opener: out.opener, questions: (out.questions ?? []).slice(0, 5), sent, masked: count, ms: Date.now() - started, created: Date.now(), who };
   for (const [k, p] of store) if (Date.now() - p.created > 3_600_000) store.delete(k);
   store.set(plan.id, plan);
   return plan;
@@ -121,4 +126,101 @@ export async function liveToken(plan: Plan, voice: string) {
     config: { uses: 1, newSessionExpireTime: new Date(now + 60_000).toISOString(), expireTime: new Date(now + (SESSION_SECONDS + 60) * 1000).toISOString(), liveConnectConstraints: { model: LIVE_MODEL, config } },
   });
   return { token: token.name!, model: LIVE_MODEL, talkSeconds: TALK_SECONDS, sessionSeconds: SESSION_SECONDS };
+}
+
+// --- Grading ------------------------------------------------------------------
+// Practice feedback for the lab, not a PLAR assessment: how much real evidence of learning the person gave.
+
+const LEVELS = ["Strong", "Adequate", "Thin", "Not reached"];
+const gradeSchema = {
+  type: "object",
+  properties: {
+    grade: { type: "string", enum: ["Strong", "Adequate", "Thin", "Too short to judge"], description: "Overall, for the evidence of learning given in the conversation" },
+    summary: { type: "string", description: "At most two short sentences. Critical and plain: the main reason for the grade." },
+    themes: {
+      type: "array",
+      description: "One entry per planned question, in order",
+      items: {
+        type: "object",
+        properties: {
+          theme: { type: "string" },
+          rating: { type: "string", enum: LEVELS },
+          comment: { type: "string", description: "At most 20 words: what was missing or what made it work, citing what they said" },
+        },
+        required: ["theme", "rating", "comment"],
+      },
+    },
+    strengths: { type: "array", maxItems: 3, items: { type: "string", description: "At most 15 words" } },
+    gaps: { type: "array", maxItems: 3, items: { type: "string", description: "At most 20 words, specific" } },
+    next_time: { type: "array", maxItems: 3, items: { type: "string", description: "At most 20 words: one concrete thing to do differently" } },
+    delivery: {
+      type: "object",
+      description: "How the answers were delivered, from the recording (and the pauses). Not part of the grade.",
+      properties: {
+        confidence: { type: "string", enum: ["Confident", "Mostly confident", "Hesitant", "Can't tell"] },
+        notes: { type: "array", maxItems: 3, items: { type: "string", description: "At most 20 words: something observable (pace, pauses, clarity, posture, looking at the camera), with a time if useful" } },
+      },
+      required: ["confidence", "notes"],
+    },
+    integrity: {
+      type: "object",
+      description: "Signs that answers were not the student's own, for a person to check. Not a finding.",
+      properties: {
+        flag: { type: "string", enum: ["None seen", "Worth a look", "Strong signs"] },
+        signs: { type: "array", maxItems: 4, items: { type: "object", properties: { at: { type: "string", description: "m:ss in the call" }, what: { type: "string", description: "At most 20 words: what was seen or heard" } }, required: ["at", "what"] } },
+      },
+      required: ["flag", "signs"],
+    },
+  },
+  required: ["grade", "summary", "themes", "strengths", "gaps", "next_time", "delivery", "integrity"],
+};
+export type Grade = { grade: string; summary: string; themes: { theme: string; rating: string; comment: string }[]; strengths: string[]; gaps: string[]; next_time: string[]; delivery: { confidence: string; notes: string[] }; integrity: { flag: string; signs: { at: string; what: string }[] }; watched: boolean; ms: number };
+
+/** With a recording, the grader watches it too (uploaded to the Gemini Files API, then deleted). */
+export type TimedLine = { who: string; text: string; at?: number; end?: number };
+const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+/** The transcript with times, and how long the student waited after each question before answering. */
+function timed(lines: TimedLine[]) {
+  return lines.map((l, i) => {
+    const prev = lines[i - 1];
+    const pause = l.who !== "ai" && prev?.who === "ai" && prev.end != null && l.at != null ? Math.max(0, l.at - prev.end) : null;
+    return `[${l.at != null ? mmss(l.at) : "?"}] ${l.who === "ai" ? "Interviewer" : "Student"}${pause != null ? ` (answered after a ${pause.toFixed(0)} s pause)` : ""}: ${l.text.trim()}`;
+  }).join("\n");
+}
+
+export async function gradeInterview(plan: Plan, lines: TimedLine[], video?: { data: Blob; type: string }): Promise<Grade> {
+  const said = timed(lines).slice(0, 40_000);
+  const { text: transcript } = mask(said, { student: plan.who });
+  const prompt = `You are a strict, experienced PLAR assessor giving practice feedback after a two-minute spoken interview. Judge only the student's answers, against what a prior-learning assessor needs: a specific situation, what the student did themselves, the result, what they learned, and where they have used it since. Description without reflection, vague or general claims, "we" without the student's own part, and claims that don't match the resume all count against them. A short answer is not a strong one. Don't soften it, don't praise politeness, and don't invent anything they didn't say. If they barely spoke, say so.
+
+Resume (personal details replaced with tokens):
+${plan.sent.slice(0, 20_000)}
+
+Planned questions:
+${plan.questions.map((q, i) => `${i + 1}. ${q.theme}: ${q.question} (follow-up: ${q.follow_up})`).join("\n")}
+
+Transcript, with times from the start of the call (automatic captions, so allow for small mistakes in wording):
+${transcript || "(nothing was said)"}
+
+${video ? `The recording of the call is attached (the student's camera, both voices). Watch all of it.
+- Use it to check what was really said where the captions may be wrong.
+- Delivery (separate from the grade): how confident they come across, and observable body language: pace, pauses and hesitations, clarity, posture, whether they look at the camera or away. Describe what you see, with times; don't guess at feelings or personality. Don't comment on appearance, clothing, accent, setting or any disability. Remember that people from oral and Indigenous traditions, and people speaking a second language, may pause longer or look away out of respect, so say so when it could explain what you saw.
+- Integrity (for a person to check, never a conclusion): flag signs the answers may not be their own: long pauses before answering (over about 8 seconds), eyes moving side to side as if reading, a flat read-aloud rhythm, typing, someone else's voice or whispering, looking off-screen as if at notes, or answers that sound recited. Give the time of each. "None seen" when there are none.` : `There is no recording: set delivery.confidence to "Can't tell" with no notes, and judge integrity from the pauses in the transcript only.`}
+
+Write succinctly, in plain words, addressing the student as "you".`;
+  const started = Date.now();
+  const ai = client();
+  let uploaded: { name: string; uri: string; mimeType: string } | null = null;
+  try {
+    if (video) {
+      let f = await ai.files.upload({ file: video.data, config: { mimeType: video.type, displayName: "interview-lab" } });
+      for (let i = 0; f.state === FileState.PROCESSING && i < 60; i++) { await new Promise((r) => setTimeout(r, 1500)); f = await ai.files.get({ name: f.name! }); }
+      if (f.state === FileState.ACTIVE && f.uri) uploaded = { name: f.name!, uri: f.uri, mimeType: f.mimeType ?? video.type };
+    }
+    const contents = uploaded ? [{ role: "user", parts: [createPartFromUri(uploaded.uri, uploaded.mimeType), { text: prompt }] }] : prompt;
+    const reply = await lowThinking((thinkingConfig) => ai.models.generateContent({ model: PLAN_MODEL, contents, config: { responseMimeType: "application/json", responseJsonSchema: gradeSchema, mediaResolution: MediaResolution.MEDIA_RESOLUTION_LOW, thinkingConfig } }));
+    return { ...(JSON.parse(reply.text ?? "{}") as Omit<Grade, "ms" | "watched">), watched: !!uploaded, ms: Date.now() - started };
+  } finally {
+    if (uploaded) await ai.files.delete({ name: uploaded.name }).catch(() => {});
+  }
 }
