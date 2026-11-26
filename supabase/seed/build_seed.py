@@ -349,6 +349,7 @@ out.append("""-- Demo data. SYNTHETIC ONLY: every person, case, note and figure 
 -- Never load this into a project that holds real student information. Demo sign-ins: harness/DEMO-ACCOUNTS.md.
 set session_replication_role = origin;
 delete from public.cases;
+delete from public.case_snapshots where built_in; -- the starting point is made again below; snapshots an admin saved stay
 delete from public.programs;
 delete from auth.users where email like '%demo.test';
 delete from public.standard_comments;
@@ -391,7 +392,9 @@ update public.cases c set
     and (length(d.content) > 0 or d.file_path is not null or d.kind = 'evidence')));
 alter table public.cases disable trigger cases_set_updated_at;
 update public.cases set updated_at = coalesce((select max(occurred_at) from public.case_events e where e.case_id = cases.id), updated_at);
-alter table public.cases enable trigger cases_set_updated_at;""")
+alter table public.cases enable trigger cases_set_updated_at;
+-- Admin → Testing: the case study as it starts, so it can be loaded again after testing.
+select private.save_snapshot('""" + allc[0][0]["id"] + """', 'Alex Morgan · the start (as seeded)', true);""")
 open(os.path.join(ROOT, "supabase", "seed.sql"), "w", encoding="utf8").write("\n".join(out) + "\n")
 
 # --- what each demo account should see (for harness/src/check.ts) -------------

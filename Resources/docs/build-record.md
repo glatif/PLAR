@@ -2,7 +2,7 @@
 
 What was built, and when. Dates and times are Pacific time. Each **Commit** is a saved version in the GitHub repository (glatif/PLAR). Rows marked *Project log* come from the project's decision log, because that work happened before it was committed.
 
-**As of Wednesday 25 November 2026:** the platform is live at https://plar.airl.ca. Every commit uses synthetic data only.
+**As of Thursday 26 November 2026:** the platform is live at https://plar.airl.ca. Every commit uses synthetic data only.
 
 ## Record
 
@@ -45,6 +45,7 @@ What was built, and when. Dates and times are Pacific time. Each **Commit** is a
 | | Live, and checked as every role | Backed up, then live at plar.airl.ca. Every page opens on desktop and phone without errors, and the case study was walked from the first check to the credit being recorded. AI answers are still to be checked: the AI account reached its monthly spending limit. | Deployed |
 | **Wed 25 Nov 2026** | Real AI tested on the case study | The whole case study was walked on the live site with real AI answers: 8 minutes 23 seconds and $0.28 for 11 AI calls. Nothing identifying was sent. Every answer, time and cost is saved. | Commit `f4f5a1f` |
 | | AI improvements from the test | Credit room is now counted from the Program Plan instead of by AI, assessors are told apart without sending names, and the checks for resume gaps and framework-only evidence are stricter. Re-tested: seven of the eight planted gaps are found in full, and most of the eighth. | Commit `f4f5a1f` |
+| **Thu 26 Nov 2026** | Testing page for the admin | A new Testing page in the admin panel: download every case-study file, save a snapshot of a demo case at any stage, erase it completely, and load it back with its files, or start the case study again from the beginning in one click. Only demo accounts can be touched, and every action is logged. | Deployed |
 
 ## Thursday 19 November 2026 in brief
 

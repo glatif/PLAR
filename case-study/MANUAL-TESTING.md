@@ -8,8 +8,9 @@ A complete manual test: Alex Morgan's case from the first request to credit on t
 - **Password for every account:** `demo1234`. On `/sign-in`, click a name under **Demo accounts**, or use **Sign in with Microsoft** and pick one.
 - **Several roles at once:** a browser shares one sign-in across its windows, and incognito windows share one between them. Use a normal window, an incognito window and a second browser (Safari, Firefox), or sign out and back in. The role you're signed in as is shown at the top right.
 - **AI is real:** each AI button costs about 1 to 5 US cents and takes 10 to 40 seconds. About $9 is left this month.
-- **Files to upload:** `case-study/files/1-student/` (resume, cover letter, responses, 18 pieces of evidence as PDFs). The university's course outlines and Program Plan are in `case-study/files/2-university/`.
-- **Start fresh / undo everything:** `server/plar-api.sh seed` from the project folder (about 30 seconds). It resets all demo data. People an admin added stay.
+- **Files to upload:** sign in as Robin Admin and open **Testing**: every case-study file downloads from there, one by one or as one zip (the resume, cover letter, responses, 18 pieces of evidence, and the university's course outlines and Program Plan). They're also in `case-study/files/`.
+- **Start Alex again:** Admin → **Testing** → **Start again from the beginning**. It puts Alex's case back as it starts, at any stage, files included. **Save snapshot** first if you want to come back to where you are.
+- **Undo everything:** `server/plar-api.sh seed` from the project folder (about 30 seconds). It resets all demo data. People an admin added, and snapshots an admin saved, stay.
 
 | Account | Email | Role |
 |---|---|---|
@@ -191,7 +192,14 @@ Sign in as the person in the first column and paste the address.
    - Turn off **AI buttons** to switch everything off.
 5. **AI activity:** every run, with person, case, model, tokens and cost, but no content.
 6. **Workflow:** move "Approve portfolios" to the Director, save, and check the Director's Approvals page can now approve. **Move it back to the Manager.**
-7. **Microsoft sign-in**, and **Test identity check** / **Identity checks** (the ID lab; the password to see the photos is `demo1234`).
+7. **Testing:**
+   - Download a file, and the zip of all of them.
+   - **Save snapshot** of Alex's case, with a name. It shows under **Saved snapshots** with its stage, record count and files.
+   - **Erase Alex's case**. Check: as Alex, there's no case (the page asks what you'd like credit for); as Sam, it's gone from the caseload.
+   - **Load** the snapshot. Check: as Alex and as Sam, the case is back where it was, and its uploaded files open.
+   - **Start again from the beginning** puts the case as it starts in the demo data.
+   - Any other demo case: **Save**, then **Erase**, then **Load** it back. Real students' cases (not demo.test accounts) can't be touched here.
+8. **Microsoft sign-in**, and **Test identity check** / **Identity checks** (the ID lab; the password to see the photos is `demo1234`).
 
 ## Part E. Phone and small screens
 
@@ -199,5 +207,6 @@ Open http://localhost:3100 in your browser's phone view (Chrome: right-click →
 
 ## Part F. When you've finished
 
-- Reset the demo data: `server/plar-api.sh seed`
+- Put Alex back: Admin → Testing → **Start again from the beginning** (or **Load** a snapshot you saved).
+- Reset all the demo data: `server/plar-api.sh seed`
 - To report a problem, note the **account**, the **case number**, the **tab**, what you clicked, and what you expected. A screenshot helps.

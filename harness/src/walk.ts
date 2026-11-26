@@ -1,6 +1,6 @@
 // Walks Alex Morgan's case study through the real app, as every role, from the credit-room check to the credit
 // being recorded, with real AI calls (synthetic data, masked). Needs freshly seeded demo data.
-// Usage: npm run walk [-- --shots <folder>] [--from <part>] [--mock-ai]        PLAR_APP_URL=… to test a deployed copy.
+// Usage: npm run walk [-- --shots <folder>] [--from <part>] [--until <part>] [--mock-ai]        PLAR_APP_URL=… to test a deployed copy.
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Page } from "playwright";
@@ -10,6 +10,8 @@ import { APP, as, launch, problems } from "./lib/browser.js";
 const mock = process.argv.includes("--mock-ai");
 /** --from 9 carries on a walk that stopped at part 9. */
 const from = process.argv.includes("--from") ? Number(process.argv[process.argv.indexOf("--from") + 1]) : 0;
+/** --until 5 stops after part 5 (for example, to get the portfolio uploaded and then try Admin → Testing). */
+const until = process.argv.includes("--until") ? Number(process.argv[process.argv.indexOf("--until") + 1]) : Infinity;
 const REF = process.env.PLAR_CASE ?? "PLAR-2026-101";
 const FILES = resolve(import.meta.dirname, "../../case-study/files/1-student");
 const shots = process.argv.includes("--shots") ? process.argv[process.argv.indexOf("--shots") + 1] : null;
@@ -21,7 +23,11 @@ const says = (text: string, pass: boolean, detail = "") => (mock ? console.log(`
 const times: [string, number][] = [];
 let partStart = Date.now(), partName = "";
 /** Starts a part and notes how long the last one took. */
-const part = (t: string) => { if (partName) times.push([partName, (Date.now() - partStart) / 1000]); partName = t; partStart = Date.now(); if (t) console.log(`\n${t}`); };
+const part = (t: string) => {
+  if (partName) times.push([partName, (Date.now() - partStart) / 1000]);
+  if (t && Number.parseInt(t) > until) return finish();
+  partName = t; partStart = Date.now(); if (t) console.log(`\n${t}`);
+};
 const shot = async (p: Page, name: string) => { if (shots) await p.screenshot({ path: `${shots}/${String(++n).padStart(2, "0")}-${name}.png`, fullPage: true }); };
 const filmDir = process.argv.includes("--film") ? process.argv[process.argv.indexOf("--film") + 1] : null;
 if (filmDir) mkdirSync(filmDir, { recursive: true });
@@ -368,9 +374,13 @@ await shot(admin, "admin-ai-activity");
 
 }
 part("");
+await browser.close();
+finish();
+/** Prints the times and the outcome, and ends (Playwright closes the browser on exit). */
+function finish(): never {
 console.log("\nTime at each step (automated, so clicking is instant; a person takes longer)");
 for (const [t, s] of times) console.log(`  ${s.toFixed(0).padStart(4)} s  ${t}`);
-await browser.close();
 if (problems.length) console.log(`\nBrowser errors:\n  ${[...new Set(problems)].join("\n  ")}`);
-console.log(failed ? `\n${failed} failed` : "\nThe whole walk passed");
-process.exitCode = failed || problems.length ? 1 : 0;
+console.log(failed ? `\n${failed} failed` : until < Infinity ? `\nPassed, up to part ${until}` : "\nThe whole walk passed");
+process.exit(failed || problems.length ? 1 : 0);
+}

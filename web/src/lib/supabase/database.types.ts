@@ -1803,6 +1803,44 @@ export type Database = {
           updated_at: string
         }[]
       }
+      admin_case_files: { Args: { p_case: string }; Returns: string[] }
+      admin_delete_snapshot: { Args: { p_snapshot: string }; Returns: string[] }
+      admin_erase_case: { Args: { p_case: string }; Returns: undefined }
+      admin_restore_replaces: {
+        Args: { p_snapshot: string }
+        Returns: { id: string; reference: string; stage: Database["public"]["Enums"]["case_stage"] }[]
+      }
+      admin_restore_snapshot: { Args: { p_snapshot: string }; Returns: string }
+      admin_snapshot_case: { Args: { p_case: string; p_label: string }; Returns: string }
+      admin_snapshot_files: { Args: { p_snapshot: string }; Returns: string[] }
+      admin_snapshots: {
+        Args: never
+        Returns: {
+          built_in: boolean
+          created_at: string
+          files: number
+          id: string
+          label: string
+          reference: string
+          rows: number
+          stage: Database["public"]["Enums"]["case_stage"]
+          student: string
+          taken_by: string
+        }[]
+      }
+      admin_test_cases: {
+        Args: never
+        Returns: {
+          email: string
+          files: number
+          id: string
+          pathway: string
+          reference: string
+          stage: Database["public"]["Enums"]["case_stage"]
+          student: string
+          updated_at: string
+        }[]
+      }
       admin_create_person: {
         Args: {
           p_email: string

@@ -45,6 +45,8 @@ ENV PORT=3000
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/.next ./.next
 COPY --from=build /app/public ./public
+# Synthetic case-study files for Admin → Testing (read by /api/test-files).
+COPY --from=build /app/test-files ./test-files
 COPY --from=build /app/package.json ./package.json
 COPY --from=build /app/next.config.ts ./next.config.ts
 

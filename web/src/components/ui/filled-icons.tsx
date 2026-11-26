@@ -216,3 +216,8 @@ export function AiSparkle(props: SVGProps<SVGSVGElement>) {
     </svg>
   );
 }
+
+export const FlaskFilled = filled(
+  "FlaskFilled",
+  <path d="M9 2h6a1 1 0 1 1 0 2v4.38l5.2 9.36A2.2 2.2 0 0 1 18.27 21H5.73a2.2 2.2 0 0 1-1.93-3.26L9 8.38V4a1 1 0 0 1 0-2z" />,
+);

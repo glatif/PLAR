@@ -10,6 +10,7 @@ import { AssessorInterviews, AssessorReports, AssignmentsPage } from "@/componen
 import { ApprovalsPage, AssignPage, CasesPage, ConcernsPage, DecisionsPage, OfficeReports, WorkloadPage } from "@/components/flow/views/office";
 import { InsightsPage } from "@/components/flow/views/insights";
 import { AdminAi, AdminAiActivity, AdminCases, AdminDocs, AdminWorkflow } from "@/components/flow/views/admin";
+import { AdminTesting } from "@/components/flow/views/testing";
 
 // Every page inside a workspace, by role. People, Roles and Microsoft sign-in have their own files.
 type View = (p: { viewer: Viewer; role: RoleSlug }) => React.ReactNode | Promise<React.ReactNode>;
@@ -20,7 +21,7 @@ const pages: Record<RoleSlug, Record<string, View>> = {
   assessor: { cases: AssignmentsPage, interviews: AssessorInterviews, reports: AssessorReports },
   manager: office,
   director: office,
-  admin: { cases: AdminCases, ai: AdminAi, "ai-activity": AdminAiActivity, workflow: AdminWorkflow, docs: AdminDocs },
+  admin: { cases: AdminCases, ai: AdminAi, "ai-activity": AdminAiActivity, workflow: AdminWorkflow, docs: AdminDocs, testing: AdminTesting },
 };
 
 export async function generateMetadata({ params }: PageProps<"/workspace/[role]/[section]">): Promise<Metadata> {

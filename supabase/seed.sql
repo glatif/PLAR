@@ -3,6 +3,7 @@
 -- Never load this into a project that holds real student information. Demo sign-ins: harness/DEMO-ACCOUNTS.md.
 set session_replication_role = origin;
 delete from public.cases;
+delete from public.case_snapshots where built_in; -- the starting point is made again below; snapshots an admin saved stay
 delete from public.programs;
 delete from auth.users where email like '%demo.test';
 delete from public.standard_comments;
@@ -7935,3 +7936,5 @@ update public.cases c set
 alter table public.cases disable trigger cases_set_updated_at;
 update public.cases set updated_at = coalesce((select max(occurred_at) from public.case_events e where e.case_id = cases.id), updated_at);
 alter table public.cases enable trigger cases_set_updated_at;
+-- Admin → Testing: the case study as it starts, so it can be loaded again after testing.
+select private.save_snapshot('6dace03b-e752-5f7a-b6f4-b87a3a3e34e9', 'Alex Morgan · the start (as seeded)', true);
