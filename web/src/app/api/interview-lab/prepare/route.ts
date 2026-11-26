@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
   }
   if (text.trim().length < 80) return Response.json({ error: "That resume has too little text to read. Try a Word or PDF file with selectable text." }, { status: 400 });
   try {
-    const plan = await makePlan(text, String(form.get("name") ?? ""));
+    const plan = await makePlan(text, String(form.get("name") ?? ""), form.get("sample") === "1" ? "Alex Morgan’s resume (sample)" : file instanceof File ? file.name : "");
     return Response.json({ id: plan.id, summary: plan.summary, opener: plan.opener, questions: plan.questions, sent: plan.sent, masked: plan.masked, ms: plan.ms });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "";

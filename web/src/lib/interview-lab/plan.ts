@@ -11,8 +11,16 @@ import { mask } from "@/lib/ai/mask";
 export const LIVE_MODEL = process.env.GEMINI_LIVE_MODEL || "gemini-3.8-live";
 export const PLAN_MODEL = process.env.GEMINI_PLAN_MODEL || "gemini-4-hydrogen";
 /** How long the person may talk, and the hard limit on the session (the closing words fit in the difference). */
+/** How long the interview may run, in minutes (the admin chooses). The session is cut off 30 seconds after. */
+export const LENGTHS = [2, 5, 10, 30] as const;
 export const TALK_SECONDS = 120;
-const SESSION_SECONDS = 150;
+const GRACE_SECONDS = 30;
+const pace: Record<number, string> = {
+  2: "Aim for two or three questions, going deeper rather than wider.",
+  5: "Aim for three or four of the planned questions, each with a follow-up or two.",
+  10: "Cover all the planned questions, with two or three follow-ups each. Check the time about halfway.",
+  30: "This is a full Discussion of Learning: cover all the planned questions in depth, and ask new questions that come from what they say. Check the time about halfway.",
+};
 export const VOICES = [
   { id: "Sulafat", label: "Sulafat · warm" },
   { id: "Achird", label: "Achird · friendly" },
@@ -33,7 +41,7 @@ async function lowThinking<T>(run: (thinking: GenerateContentConfig["thinkingCon
 const client = (v1alpha = false) => new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY!, ...(v1alpha ? { httpOptions: { apiVersion: "v1alpha" } } : {}) });
 
 export type Question = { theme: string; question: string; follow_up: string };
-export type Plan = { id: string; summary: string; opener: string; questions: Question[]; sent: string; masked: number; ms: number; created: number; who: string };
+export type Plan = { id: string; summary: string; opener: string; questions: Question[]; sent: string; masked: number; ms: number; created: number; who: string; label: string; started?: number; minutes?: number };
 
 // Plans live in memory for an hour: the token step looks them up, so the browser can't change the instructions.
 const store: Map<string, Plan> = ((globalThis as { __interviewPlans?: Map<string, Plan> }).__interviewPlans ??= new Map());
@@ -68,7 +76,7 @@ const schema = {
   required: ["summary", "opener", "questions"],
 };
 
-export async function makePlan(resume: string, name: string): Promise<Plan> {
+export async function makePlan(resume: string, name: string, label = ""): Promise<Plan> {
   const who = name.trim() || guessName(resume);
   const { text: sent, count } = mask(resume.slice(0, 30_000), { student: who });
   const prompt = `This is a resume. Personal details are replaced with tokens like [STUDENT].
@@ -81,15 +89,16 @@ Choose the three to five most promising experiences in the resume: a project, a 
   const ai = client();
   const reply = await lowThinking((thinkingConfig) => ai.models.generateContent({ model: PLAN_MODEL, contents: prompt, config: { responseMimeType: "application/json", responseJsonSchema: schema, thinkingConfig } }));
   const out = JSON.parse(reply.text ?? "{}") as { summary: string; opener: string; questions: Question[] };
-  const plan: Plan = { id: randomUUID(), summary: out.summary, opener: out.opener, questions: (out.questions ?? []).slice(0, 5), sent, masked: count, ms: Date.now() - started, created: Date.now(), who };
+  const plan: Plan = { id: randomUUID(), summary: out.summary, opener: out.opener, questions: (out.questions ?? []).slice(0, 5), sent, masked: count, ms: Date.now() - started, created: Date.now(), who, label: label.slice(0, 200) };
   for (const [k, p] of store) if (Date.now() - p.created > 3_600_000) store.delete(k);
   store.set(plan.id, plan);
   return plan;
 }
 
 /** What the voice is told. Conduct follows the department's interview guidance: neutral, never leading. */
-function instruction(plan: Plan) {
-  return `You are a warm, curious interviewer for Thompson Rivers University Open Learning's prior learning (PLAR) program. This is a short practice conversation, not an assessment. Your one goal: help the person tell real stories about what they've done and learned, in their own words.
+function instruction(plan: Plan, minutes: number) {
+  const length = minutes === 1 ? "one minute" : `${minutes} minutes`;
+  return `You are a warm, curious interviewer for Thompson Rivers University Open Learning's prior learning (PLAR) program. This is a practice conversation, not an assessment. Your one goal: help the person tell real stories about what they've done and learned, in their own words.
 
 How to talk
 - Speak naturally, warmly and briefly: one or two sentences per turn, then stop and listen.
@@ -101,10 +110,10 @@ How to talk
 - If they speak another language, reply in that language.
 
 Time
-- The whole conversation is two minutes. Aim for two or three questions, going deeper rather than wider.
+- The whole conversation is ${length}. ${pace[minutes] ?? pace[2]}
 - When you get a message in square brackets about time, follow it: finish their thought, thank them warmly, and close in one or two sentences.
 
-Start: welcome them in one short sentence (you can use this: "${plan.opener}"), say you'll chat for about two minutes, and ask your first question. Keep the opening under 30 words in all.
+Start: welcome them in one short sentence (you can use this: "${plan.opener}"), say you'll chat for about ${length}, and ask your first question. Keep the opening under 30 words in all.
 
 About this person: ${plan.summary}
 
@@ -112,20 +121,31 @@ Questions you planned (use them as a guide, in any order, and follow the person'
 ${plan.questions.map((q, i) => `${i + 1}. ${q.question} (follow-up: ${q.follow_up})`).join("\n")}`;
 }
 
-/** A one-use token for one session of at most SESSION_SECONDS, with everything about the session locked. */
-export async function liveToken(plan: Plan, voice: string) {
+/**
+ * A one-use token for one session, with everything about it locked. Google ends a connection after about ten
+ * minutes, so a longer interview resumes on a new token with the handle Gemini gave: the server keeps the start
+ * time, so the whole interview still ends at its length plus GRACE_SECONDS.
+ */
+export async function liveToken(plan: Plan, voice: string, minutes: number, handle?: string) {
+  const now = Date.now();
+  if (!handle) { plan.started = now; plan.minutes = (LENGTHS as readonly number[]).includes(minutes) ? minutes : 2; }
+  const length = plan.minutes ?? 2;
+  const end = (plan.started ?? now) + (length * 60 + GRACE_SECONDS) * 1000;
+  if (handle && end - now < 5_000) throw new Error("over");
   const config: LiveConnectConfig = {
     responseModalities: [Modality.AUDIO],
-    systemInstruction: instruction(plan),
+    systemInstruction: instruction(plan, length),
     speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: VOICES.some((v) => v.id === voice) ? voice : VOICES[0].id } } },
     inputAudioTranscription: {},
     outputAudioTranscription: {},
+    // Lets a long interview pass the audio session limit and survive a new connection.
+    contextWindowCompression: { slidingWindow: {} },
+    sessionResumption: handle ? { handle } : {},
   };
-  const now = Date.now();
   const token = await client(true).authTokens.create({
-    config: { uses: 1, newSessionExpireTime: new Date(now + 60_000).toISOString(), expireTime: new Date(now + (SESSION_SECONDS + 60) * 1000).toISOString(), liveConnectConstraints: { model: LIVE_MODEL, config } },
+    config: { uses: 1, newSessionExpireTime: new Date(now + 60_000).toISOString(), expireTime: new Date(end + 30_000).toISOString(), liveConnectConstraints: { model: LIVE_MODEL, config } },
   });
-  return { token: token.name!, model: LIVE_MODEL, talkSeconds: TALK_SECONDS, sessionSeconds: SESSION_SECONDS };
+  return { token: token.name!, model: LIVE_MODEL, talkSeconds: length * 60, sessionSeconds: length * 60 + GRACE_SECONDS, resumed: !!handle };
 }
 
 // --- Grading ------------------------------------------------------------------
@@ -145,7 +165,7 @@ const gradeSchema = {
         properties: {
           theme: { type: "string" },
           rating: { type: "string", enum: LEVELS },
-          comment: { type: "string", description: "At most 20 words: what was missing or what made it work, citing what they said" },
+          comment: { type: "string", description: "At most 20 words, about the student in the third person: what was missing or what made it work, citing what they said" },
         },
         required: ["theme", "rating", "comment"],
       },
@@ -188,10 +208,13 @@ function timed(lines: TimedLine[]) {
   }).join("\n");
 }
 
-export async function gradeInterview(plan: Plan, lines: TimedLine[], video?: { data: Blob; type: string }): Promise<Grade> {
+/** What the grader needs from the plan (also rebuilt from a saved record). */
+export type GradeInput = Pick<Plan, "sent" | "questions" | "who">;
+
+export async function gradeInterview(plan: GradeInput, lines: TimedLine[], video?: { data: Blob; type: string }, talked = 0): Promise<Grade> {
   const said = timed(lines).slice(0, 40_000);
   const { text: transcript } = mask(said, { student: plan.who });
-  const prompt = `You are a strict, experienced PLAR assessor giving practice feedback after a two-minute spoken interview. Judge only the student's answers, against what a prior-learning assessor needs: a specific situation, what the student did themselves, the result, what they learned, and where they have used it since. Description without reflection, vague or general claims, "we" without the student's own part, and claims that don't match the resume all count against them. A short answer is not a strong one. Don't soften it, don't praise politeness, and don't invent anything they didn't say. If they barely spoke, say so.
+  const prompt = `You are a strict, experienced PLAR assessor giving practice feedback after a short spoken interview${talked ? ` (it lasted ${mmss(talked)})` : ""}. Judge only the student's answers, against what a prior-learning assessor needs: a specific situation, what the student did themselves, the result, what they learned, and where they have used it since. Description without reflection, vague or general claims, "we" without the student's own part, and claims that don't match the resume all count against them. A short answer is not a strong one. Don't soften it, don't praise politeness, and don't invent anything they didn't say. If they barely spoke, say so.
 
 Resume (personal details replaced with tokens):
 ${plan.sent.slice(0, 20_000)}
@@ -207,7 +230,7 @@ ${video ? `The recording of the call is attached (the student's camera, both voi
 - Delivery (separate from the grade): how confident they come across, and observable body language: pace, pauses and hesitations, clarity, posture, whether they look at the camera or away. Describe what you see, with times; don't guess at feelings or personality. Don't comment on appearance, clothing, accent, setting or any disability. Remember that people from oral and Indigenous traditions, and people speaking a second language, may pause longer or look away out of respect, so say so when it could explain what you saw.
 - Integrity (for a person to check, never a conclusion): flag signs the answers may not be their own: long pauses before answering (over about 8 seconds), eyes moving side to side as if reading, a flat read-aloud rhythm, typing, someone else's voice or whispering, looking off-screen as if at notes, or answers that sound recited. Give the time of each. "None seen" when there are none.` : `There is no recording: set delivery.confidence to "Can't tell" with no notes, and judge integrity from the pauses in the transcript only.`}
 
-Write succinctly, in plain words, addressing the student as "you".`;
+Write succinctly, in plain words, in the third person: refer to them as "the student" (for example "The student described…"), never "you".`;
   const started = Date.now();
   const ai = client();
   let uploaded: { name: string; uri: string; mimeType: string } | null = null;

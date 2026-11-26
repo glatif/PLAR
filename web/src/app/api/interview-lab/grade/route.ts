@@ -1,28 +1,27 @@
 import type { NextRequest } from "next/server";
 import { getViewer } from "@/lib/auth";
-import { geminiReady, getPlan, gradeInterview } from "@/lib/interview-lab/plan";
+import { geminiReady, gradeInterview, type TimedLine } from "@/lib/interview-lab/plan";
+import { createClient } from "@/lib/supabase/server";
+import type { Json } from "@/lib/supabase/database.types";
 
-/** Practice feedback on a finished conversation: the grader gets the resume, the planned questions, the transcript and the recording. Admins only. */
+/** Grades a saved interview: the grader gets the resume, the planned questions, the timed transcript and the recording. Admins only. */
 export async function POST(request: NextRequest) {
   const viewer = await getViewer();
   if (!viewer?.workspaces.includes("admin")) return Response.json({ error: "Not found" }, { status: 404 });
   if (!geminiReady()) return Response.json({ error: "There's no Gemini key on this server yet." }, { status: 503 });
-  const form = await request.formData().catch(() => null);
-  const plan = form ? getPlan(String(form.get("id") ?? "")) : undefined;
-  if (!plan) return Response.json({ error: "Read the resume again: that plan has expired." }, { status: 410 });
-  let raw: unknown = [];
-  try { raw = JSON.parse(String(form!.get("lines") ?? "[]")); } catch {}
-  const lines = (Array.isArray(raw) ? raw : []).slice(0, 400).map((l: { who?: string; text?: string; at?: number; end?: number }) => ({ who: l?.who === "ai" ? "ai" : "you", text: String(l?.text ?? "").slice(0, 4000), at: Number.isFinite(l?.at) ? Number(l.at) : undefined, end: Number.isFinite(l?.end) ? Number(l.end) : undefined }));
-  const file = form!.get("video");
+  const { record } = (await request.json().catch(() => ({}))) as { record?: string };
+  const db = await createClient();
+  const { data: row } = record ? await db.from("interview_lab_sessions").select("*").eq("id", record).maybeSingle() : { data: null };
+  if (!row) return Response.json({ error: "That interview isn't there any more." }, { status: 404 });
   let video: { data: Blob; type: string } | undefined;
-  if (file instanceof File && file.size > 0) {
-    if (file.size > 80 * 1024 * 1024) return Response.json({ error: "The recording is too large to grade." }, { status: 400 });
-    const type = file.type.split(";")[0];
-    if (!["video/webm", "video/mp4"].includes(type)) return Response.json({ error: "The recording isn't a video the grader can read." }, { status: 400 });
-    video = { data: file, type };
+  if (row.video_path) {
+    const { data } = await db.storage.from("interview-lab").download(row.video_path);
+    if (data) video = { data, type: row.video_type ?? "video/webm" };
   }
   try {
-    return Response.json(await gradeInterview(plan, lines, video));
+    const grade = await gradeInterview({ sent: row.resume_sent, questions: row.questions as never, who: row.hidden_name }, (row.transcript ?? []) as TimedLine[], video, Number(row.talked_seconds) || 0);
+    await db.from("interview_lab_sessions").update({ grade: grade as unknown as Json, graded_at: new Date().toISOString() }).eq("id", row.id);
+    return Response.json(grade);
   } catch {
     return Response.json({ error: "Grading didn't work. Try again." }, { status: 502 });
   }

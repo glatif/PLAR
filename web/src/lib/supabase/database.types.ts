@@ -1090,6 +1090,72 @@ export type Database = {
           },
         ]
       }
+      interview_lab_sessions: {
+        Row: {
+          id: string
+          created_by: string | null
+          created_at: string
+          resume_label: string
+          resume_sent: string
+          masked: number
+          hidden_name: string
+          summary: string
+          questions: Json
+          voice: string
+          live_model: string
+          plan_model: string
+          transcript: Json
+          talked_seconds: number
+          video_path: string | null
+          video_type: string | null
+          video_bytes: number | null
+          grade: Json | null
+          graded_at: string | null
+        }
+        Insert: {
+          id?: string
+          created_by?: string | null
+          created_at?: string
+          resume_label?: string
+          resume_sent?: string
+          masked?: number
+          hidden_name?: string
+          summary?: string
+          questions?: Json
+          voice?: string
+          live_model?: string
+          plan_model?: string
+          transcript?: Json
+          talked_seconds?: number
+          video_path?: string | null
+          video_type?: string | null
+          video_bytes?: number | null
+          grade?: Json | null
+          graded_at?: string | null
+        }
+        Update: {
+          id?: string
+          created_by?: string | null
+          created_at?: string
+          resume_label?: string
+          resume_sent?: string
+          masked?: number
+          hidden_name?: string
+          summary?: string
+          questions?: Json
+          voice?: string
+          live_model?: string
+          plan_model?: string
+          transcript?: Json
+          talked_seconds?: number
+          video_path?: string | null
+          video_type?: string | null
+          video_bytes?: number | null
+          grade?: Json | null
+          graded_at?: string | null
+        }
+        Relationships: []
+      }
       interview_notes: {
         Row: {
           assessor_id: string

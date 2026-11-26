@@ -1,8 +1,10 @@
 "use client";
 
 import { GoogleGenAI, Modality, type LiveServerMessage, type Session } from "@google/genai";
-import { Download, FileText, Mic, PhoneOff, RotateCcw, Upload, Video } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { Check, ChevronDown, Download, FileText, Headphones, Maximize, Mic, PhoneOff, RotateCcw, Trash2, Upload, Video } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { AlertFilled, AiSparkle } from "@/components/ui/filled-icons";
 import { cn } from "@/lib/cn";
@@ -12,7 +14,8 @@ type Plan = { id: string; summary: string; opener: string; questions: Question[]
 type Line = { who: "ai" | "you"; text: string; at: number; end?: number };
 type Grade = { grade: string; summary: string; themes: { theme: string; rating: string; comment: string }[]; strengths: string[]; gaps: string[]; next_time: string[]; delivery?: { confidence: string; notes: string[] }; integrity?: { flag: string; signs: { at: string; what: string }[] }; watched?: boolean; ms: number };
 type Recording = { blob: Blob; url: string; type: string };
-type Phase = "start" | "reading" | "ready" | "connecting" | "live" | "closing" | "done";
+export type SavedRecord = { id: string; at: string; label: string; summary: string; questions: Question[]; voice: string; model: string; lines: Line[]; talked: number; video: string | null; videoType: string | null; videoBytes: number | null; grade: Grade | null; by: string | null };
+type Phase = "start" | "reading" | "ready" | "briefing" | "connecting" | "live" | "closing" | "done";
 
 // The microphone, resampled to 16 kHz 16-bit PCM in an audio worklet, sent in 40 ms chunks.
 const WORKLET = `
@@ -42,7 +45,34 @@ const toBase64 = (buf: ArrayBuffer) => {
 };
 const clock = (s: number) => { const t = Math.max(0, Math.ceil(s)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
 
-export function InterviewLab({ voices, ready, model }: { voices: { id: string; label: string }[]; ready: boolean; model: string }) {
+/** The transcript as text, with times, and the feedback when there is some. */
+function transcriptText(lines: Line[], grade: Grade | null, talked: number, model: string, when: Date) {
+  const talk = lines.map((l) => `[${clock(l.at)}] ${l.who === "ai" ? "Interviewer" : "Student"}: ${l.text.trim()}`).join("\n\n");
+  const list = (title: string, items: string[]) => (items.length ? `\n${title}\n${items.map((x) => `- ${x}`).join("\n")}\n` : "");
+  const feedback = grade
+    ? `\n\n----\nFEEDBACK (practice, not a PLAR assessment)\n\nGrade: ${grade.grade}\n${grade.summary}\n\nBy question\n${grade.themes.map((t) => `- ${t.theme}: ${t.rating}. ${t.comment}`).join("\n")}\n${list("Strengths", grade.strengths)}${list("Gaps", grade.gaps)}${list("Next time", grade.next_time)}${grade.delivery ? `\nDelivery: ${grade.delivery.confidence}\n${grade.delivery.notes.map((x) => `- ${x}`).join("\n")}\n` : ""}${grade.integrity ? `\nIntegrity: ${grade.integrity.flag} (for a person to check)\n${grade.integrity.signs.map((x) => `- ${x.at} ${x.what}`).join("\n")}\n` : ""}`
+    : "";
+  return `Interview lab transcript\n${when.toLocaleString("en-CA")} · ${clock(Math.min(talked, 999))} · ${model}\n\n${talk}${feedback}`;
+}
+/** The whole page in full screen (the interview covers it), or back. Needs a click to enter. */
+function fullScreen(on: boolean) {
+  try {
+    if (on && !document.fullscreenElement) void document.documentElement.requestFullscreen?.({ navigationUI: "hide" }).catch(() => {});
+    if (!on && document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+  } catch {}
+}
+function save(name: string, blob: Blob) {
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: name });
+  a.click();
+  window.setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+}
+
+export function InterviewLab({ voices, ready, model, records, lengths }: { voices: { id: string; label: string }[]; ready: boolean; model: string; records: SavedRecord[]; lengths: readonly number[] }) {
+  const [minutes, setMinutes] = useState(lengths[0] ?? 2);
+  const router = useRouter();
+  const [tab, setTab] = useState<"new" | "past">("new");
+  const [recordId, setRecordId] = useState<string | null>(null);
+  const [saving, setSaving] = useState<"" | "saving" | "saved" | "failed">("");
   const [phase, setPhase] = useState<Phase>("start");
   const [error, setError] = useState("");
   const [plan, setPlan] = useState<Plan | null>(null);
@@ -58,9 +88,11 @@ export function InterviewLab({ voices, ready, model }: { voices: { id: string; l
   const [grading, setGrading] = useState(false);
   const [recording, setRecording] = useState<Recording | null>(null);
   const [camera, setCamera] = useState(true);
-  const selfView = useRef<HTMLVideoElement>(null);
-  const live = useRef<{ session?: Session; mic?: MediaStream; inCtx?: AudioContext; outCtx?: AudioContext; node?: AudioWorkletNode; sources: AudioBufferSourceNode[]; next: number; timer?: number; raf?: number; start: number; talk: number; hard: number; warned: boolean; micOff: boolean; ended: boolean; kicked: boolean; closed: boolean; recDest?: MediaStreamAudioDestinationNode; rec?: MediaRecorder; chunks: Blob[] }>({ chunks: [],  sources: [], next: 0, start: 0, talk: 120, hard: 150, warned: false, micOff: false, ended: false, kicked: false, closed: false });
+  const live = useRef<{ session?: Session; mic?: MediaStream; inCtx?: AudioContext; outCtx?: AudioContext; node?: AudioWorkletNode; sources: AudioBufferSourceNode[]; next: number; timer?: number; raf?: number; start: number; talk: number; hard: number; warned: boolean; micOff: boolean; ended: boolean; kicked: boolean; closed: boolean; handle?: string; gen: number; reconnecting: boolean; half: boolean; recDest?: MediaStreamAudioDestinationNode; rec?: MediaRecorder; chunks: Blob[] }>({ chunks: [], gen: 0, reconnecting: false, half: false,  sources: [], next: 0, start: 0, talk: 120, hard: 150, warned: false, micOff: false, ended: false, kicked: false, closed: false });
   const transcript = useRef<HTMLDivElement>(null);
+  const linesRef = useRef<Line[]>([]);
+  const talkedRef = useRef(0);
+  useEffect(() => { linesRef.current = lines; talkedRef.current = talked; }, [lines, talked]);
 
   useEffect(() => () => stop(), []); // stop on leaving the page
   useEffect(() => { transcript.current?.scrollTo({ top: transcript.current.scrollHeight }); }, [lines]);
@@ -111,12 +143,14 @@ export function InterviewLab({ voices, ready, model }: { voices: { id: string; l
 
   function onMessage(m: LiveServerMessage) {
     const L = live.current, c = m.serverContent;
-    if (m.setupComplete) {
+    if (m.setupComplete && !L.start) {
       L.start = performance.now();
       setPhase("live");
       if (L.rec?.state === "inactive") L.rec.start(1000);
       kick();
     }
+    // Gemini hands out a resumption handle as it goes; a new connection carries on from it.
+    if (m.sessionResumptionUpdate?.resumable && m.sessionResumptionUpdate.newHandle) L.handle = m.sessionResumptionUpdate.newHandle;
     if (c?.interrupted) silence();
     for (const p of c?.modelTurn?.parts ?? []) if (p.inlineData?.data) play(p.inlineData.data);
     if (c?.outputTranscription?.text) say("ai", c.outputTranscription.text);
@@ -130,55 +164,112 @@ export function InterviewLab({ voices, ready, model }: { voices: { id: string; l
       setLines((l) => (l.at(-1)?.who === "ai" ? [...l.slice(0, -1), { ...l.at(-1)!, end }] : l));
     }
     if (c?.turnComplete && L.micOff) window.setTimeout(() => finish(), Math.max(0, (L.next - (L.outCtx?.currentTime ?? 0)) * 1000) + 400);
-    if (m.goAway) finish();
+    if (m.goAway) void reconnect();
+  }
+
+  /** Opens a Live connection (the first, or a resumed one). Old connections' events are ignored. */
+  async function connect(handle?: string) {
+    const L = live.current;
+    const r = await fetch("/api/interview-lab/token", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: plan!.id, voice, minutes, handle }) });
+    const t = await r.json();
+    if (!r.ok) throw new Error(t.error ?? "No session.");
+    L.talk = t.talkSeconds; L.hard = t.sessionSeconds;
+    const gen = ++L.gen;
+    const ai = new GoogleGenAI({ apiKey: t.token, httpOptions: { apiVersion: "v1alpha" } });
+    L.session = await ai.live.connect({
+      model: t.model,
+      config: { responseModalities: [Modality.AUDIO], ...(handle ? { sessionResumption: { handle } } : {}) },
+      callbacks: {
+        onmessage: (m) => { if (gen === L.gen) onMessage(m); },
+        onerror: () => { if (gen === L.gen) void reconnect(); },
+        onclose: () => { if (gen === L.gen) void reconnect(); },
+      },
+    });
+  }
+
+  /** Google ends a connection after about ten minutes (or it drops): carry on with the same conversation. */
+  async function reconnect() {
+    const L = live.current;
+    if (L.ended || L.reconnecting) return;
+    const used = L.start ? (performance.now() - L.start) / 1000 : 0;
+    if (!L.handle || used >= L.hard - 5) return finish();
+    L.reconnecting = true;
+    const old = L.session;
+    L.session = undefined;
+    L.gen++;
+    try { old?.close(); } catch {}
+    try {
+      await connect(L.handle);
+    } catch {
+      setError("The connection dropped and couldn't be resumed.");
+      L.reconnecting = false;
+      return finish();
+    }
+    L.reconnecting = false;
   }
 
   async function begin() {
     if (!plan) return;
-    setError(""); setLines([]); setGrade(null); if (recording) URL.revokeObjectURL(recording.url); setRecording(null); setPhase("connecting");
+    setError(""); setLines([]); setGrade(null); setRecordId(null); setSaving(""); if (recording) URL.revokeObjectURL(recording.url); setRecording(null);
+    fullScreen(true);
+    setPhase("briefing");
     const L = live.current;
-    Object.assign(L, { sources: [], chunks: [], next: 0, start: 0, warned: false, micOff: false, ended: false, kicked: false, closed: false });
+    Object.assign(L, { sources: [], chunks: [], next: 0, start: 0, warned: false, micOff: false, ended: false, kicked: false, closed: false, half: false, handle: undefined, reconnecting: false });
     try {
       // Ask for the camera and microphone first, so a refusal doesn't use up a token. No camera: audio only.
       const audio = { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 };
       const media = await navigator.mediaDevices.getUserMedia({ audio, video: { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 15 }, facingMode: "user" } })
         .catch((e) => (e instanceof DOMException && e.name === "NotAllowedError" ? Promise.reject(e) : navigator.mediaDevices.getUserMedia({ audio })));
       L.mic = media;
+      setStream(media);
       setCamera(media.getVideoTracks().length > 0);
       L.outCtx = new AudioContext({ sampleRate: 24000 });
       // The recording: the camera, the person's voice and the interviewer's voice.
       L.recDest = L.outCtx.createMediaStreamDestination();
       try { L.outCtx.createMediaStreamSource(new MediaStream(media.getAudioTracks())).connect(L.recDest); } catch { /* some browsers can't mix rates: the recording keeps the interviewer only */ }
       const kind = ["video/webm;codecs=vp8,opus", "video/webm", "video/mp4"].find((t) => MediaRecorder.isTypeSupported(t)) ?? "";
-      L.rec = new MediaRecorder(new MediaStream([...media.getVideoTracks(), ...L.recDest.stream.getAudioTracks()]), { ...(kind ? { mimeType: kind } : {}), videoBitsPerSecond: 500_000, audioBitsPerSecond: 64_000 });
+      L.rec = new MediaRecorder(new MediaStream([...media.getVideoTracks(), ...L.recDest.stream.getAudioTracks()]), { ...(kind ? { mimeType: kind } : {}), videoBitsPerSecond: minutes >= 10 ? 250_000 : 500_000, audioBitsPerSecond: 64_000 });
       L.rec.ondataavailable = (e) => { if (e.data.size) L.chunks.push(e.data); };
       L.inCtx = new AudioContext();
       await L.inCtx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" })));
-      const r = await fetch("/api/interview-lab/token", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: plan.id, voice }) });
-      const t = await r.json();
-      if (!r.ok) throw new Error(t.error ?? "No session.");
-      L.talk = t.talkSeconds; L.hard = t.sessionSeconds;
-      const ai = new GoogleGenAI({ apiKey: t.token, httpOptions: { apiVersion: "v1alpha" } });
-      L.session = await ai.live.connect({
-        model: t.model,
-        config: { responseModalities: [Modality.AUDIO] },
-        callbacks: { onmessage: onMessage, onerror: () => { setError("The connection dropped."); finish(); }, onclose: () => finish() },
-      });
-      kick();
       const src = L.inCtx.createMediaStreamSource(media);
       L.node = new AudioWorkletNode(L.inCtx, "plar-mic");
       let peak = 0;
       L.node.port.onmessage = (e) => {
         const chunk = new Int16Array(e.data as ArrayBuffer);
         for (let i = 0; i < chunk.length; i += 8) peak = Math.max(peak, Math.abs(chunk[i]) / 0x8000);
-        if (!L.micOff && L.start) L.session?.sendRealtimeInput({ audio: { data: toBase64(e.data as ArrayBuffer), mimeType: "audio/pcm;rate=16000" } });
+        if (!L.micOff && L.start && !L.reconnecting) L.session?.sendRealtimeInput({ audio: { data: toBase64(e.data as ArrayBuffer), mimeType: "audio/pcm;rate=16000" } });
       };
       src.connect(L.node);
+      const tick = () => {
+        const out = L.outCtx;
+        setSpeaking(!!out && L.next > out.currentTime + 0.05);
+        setLevel((v) => Math.max(peak, v * 0.85)); peak = 0;
+        L.raf = requestAnimationFrame(tick);
+      };
+      tick();
+    } catch (e) {
+      stop();
+      fullScreen(false);
+      setPhase("ready");
+      setError(e instanceof DOMException && e.name === "NotAllowedError" ? "The camera or microphone is blocked. Allow them for this site and try again." : e instanceof Error ? e.message : "That didn't work.");
+    }
+  }
+
+  /** After the briefing: connects, and the interviewer opens. */
+  async function go() {
+    const L = live.current;
+    setError(""); setPhase("connecting");
+    try {
+      await connect();
+      kick();
       L.timer = window.setInterval(() => {
         if (!L.start) return;
         const used = (performance.now() - L.start) / 1000;
         setLeft(L.talk - used); setTalked(used);
-        if (!L.warned && used >= L.talk - 20) { L.warned = true; L.session?.sendRealtimeInput({ text: "[About 20 seconds left. Let them finish this thought, then thank them warmly and close in one or two sentences.]" }); }
+        const warnAt = L.talk <= 120 ? 20 : 60;
+        if (!L.half && L.talk >= 600 && used >= L.talk / 2) { L.half = true; L.session?.sendRealtimeInput({ text: `[Halfway: about ${Math.round(L.talk / 120)} minutes left. Pace the rest of the questions.]` }); }
+        if (!L.warned && used >= L.talk - warnAt) { L.warned = true; L.session?.sendRealtimeInput({ text: `[About ${warnAt === 20 ? "20 seconds" : "a minute"} left. Let them finish this thought, then thank them warmly and close in one or two sentences.]` }); }
         if (!L.micOff && used >= L.talk) {
           L.micOff = true;
           L.session?.sendRealtimeInput({ audioStreamEnd: true });
@@ -189,39 +280,70 @@ export function InterviewLab({ voices, ready, model }: { voices: { id: string; l
         }
         if (used >= L.hard) finish();
       }, 250);
-      const tick = () => {
-        const out = L.outCtx;
-        setSpeaking(!!out && L.next > out.currentTime + 0.05);
-        setLevel((v) => Math.max(peak, v * 0.85)); peak = 0;
-        L.raf = requestAnimationFrame(tick);
-      };
-      tick();
     } catch (e) {
-      stop();
-      setPhase("ready");
-      setError(e instanceof DOMException && e.name === "NotAllowedError" ? "The camera or microphone is blocked. Allow them for this site and try again." : e instanceof Error ? e.message : "That didn't work.");
+      setPhase("briefing");
+      setError(e instanceof Error ? e.message : "That didn't work. Try again.");
     }
   }
 
-  // Shows the camera in the student's tile once the call screen is there.
+  /** Leaves the briefing without starting. */
+  function leave() { stop(); fullScreen(false); setPhase("ready"); }
+
+  // Development only: lets the automated check drop the connection, to test that the call resumes.
   useEffect(() => {
-    const v = selfView.current, m = live.current.mic;
-    if (v && m && (phase === "live" || phase === "closing")) { v.srcObject = new MediaStream(m.getVideoTracks()); v.play().catch(() => {}); }
-  }, [phase]);
+    if (process.env.NODE_ENV === "production") return;
+    (window as { __labDrop?: () => void }).__labDrop = () => { try { live.current.session?.close(); } catch {} };
+  }, []);
+
+  /** Puts the camera into a video element (the briefing's preview and the call's main view). */
+  const attachCamera = (v: HTMLVideoElement | null) => {
+    const m = stream;
+    if (!v || !m || (v.srcObject as MediaStream | null)?.getVideoTracks()[0] === m.getVideoTracks()[0]) return;
+    v.srcObject = new MediaStream(m.getVideoTracks());
+    v.play().catch(() => {});
+  };
+  const [isFull, setIsFull] = useState(false);
+  const [stream, setStream] = useState<MediaStream | null>(null);
+  useEffect(() => {
+    const on = () => setIsFull(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", on);
+    return () => document.removeEventListener("fullscreenchange", on);
+  }, []);
 
   /** Ends the recording and keeps it, before the tracks stop. */
-  function endRecording(): Promise<void> {
+  function endRecording(): Promise<Recording | null> {
     const L = live.current, rec = L.rec;
-    if (!rec || rec.state === "inactive") return Promise.resolve();
+    if (!rec || rec.state === "inactive") return Promise.resolve(null);
     return new Promise((done) => {
       rec.onstop = () => {
         const type = (rec.mimeType || "video/webm").split(";")[0];
-        if (L.chunks.length) { const blob = new Blob(L.chunks, { type }); setRecording({ blob, type, url: URL.createObjectURL(blob) }); }
-        done();
+        if (!L.chunks.length) return done(null);
+        const blob = new Blob(L.chunks, { type });
+        const r = { blob, type, url: URL.createObjectURL(blob) };
+        setRecording(r);
+        done(r);
       };
       rec.stop();
-      window.setTimeout(done, 1500);
+      window.setTimeout(() => done(null), 3000);
     });
+  }
+
+  /** Keeps the finished interview on the server, recording included. */
+  async function keep(r: Recording | null) {
+    if (!plan) return;
+    setSaving("saving");
+    const form = new FormData();
+    form.set("id", plan.id);
+    form.set("lines", JSON.stringify(linesRef.current));
+    form.set("talked", String(talkedRef.current));
+    form.set("voice", voice);
+    if (r) form.set("video", r.blob, `interview.${r.type.includes("mp4") ? "mp4" : "webm"}`);
+    const res = await fetch("/api/interview-lab/save", { method: "POST", body: form }).catch(() => null);
+    const j = res ? await res.json().catch(() => ({})) : {};
+    if (!res?.ok || !j.id) { setSaving("failed"); setError(j.error ?? "The interview couldn't be saved."); return; }
+    setRecordId(j.id); setSaving("saved");
+    if (j.warning) setError(j.warning);
+    router.refresh();
   }
 
   function stop() {
@@ -233,48 +355,48 @@ export function InterviewLab({ voices, ready, model }: { voices: { id: string; l
     L.node?.disconnect();
     L.inCtx?.close().catch(() => {}); L.outCtx?.close().catch(() => {});
     Object.assign(L, { session: undefined, mic: undefined, inCtx: undefined, outCtx: undefined, node: undefined, recDest: undefined, rec: undefined, sources: [], start: 0 });
-    setSpeaking(false); setLevel(0);
+    setSpeaking(false); setLevel(0); setStream(null);
   }
   async function finish() {
     const L = live.current;
     if (L.ended) return;
     L.ended = true;
+    L.gen++;
     window.clearInterval(L.timer);
     try { L.session?.close(); } catch {}
-    await endRecording();
+    const r = await endRecording();
     stop();
+    fullScreen(false);
     setPhase("done");
+    await keep(r);
   }
 
   async function gradeIt() {
-    if (!plan) return;
+    if (!recordId) return;
     setError(""); setGrading(true);
-    const form = new FormData();
-    form.set("id", plan.id);
-    form.set("lines", JSON.stringify(lines));
-    if (recording) form.set("video", recording.blob, `interview.${recording.type.includes("mp4") ? "mp4" : "webm"}`);
-    const r = await fetch("/api/interview-lab/grade", { method: "POST", body: form }).catch(() => null);
+    const r = await fetch("/api/interview-lab/grade", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ record: recordId }) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
     setGrading(false);
     if (!r?.ok) { setError(j.error ?? "Grading didn't work. Try again."); return; }
     setGrade(j as Grade);
+    router.refresh();
   }
 
-  const download = () => {
-    const talk = lines.map((l) => `[${clock(l.at)}] ${l.who === "ai" ? "Interviewer" : "Student"}: ${l.text.trim()}`).join("\n\n");
-    const list = (title: string, items: string[]) => (items.length ? `\n${title}\n${items.map((x) => `- ${x}`).join("\n")}\n` : "");
-    const feedback = grade
-      ? `\n\n----\nFEEDBACK (practice, not a PLAR assessment)\n\nGrade: ${grade.grade}\n${grade.summary}\n\nBy question\n${grade.themes.map((t) => `- ${t.theme}: ${t.rating}. ${t.comment}`).join("\n")}\n${list("Strengths", grade.strengths)}${list("Gaps", grade.gaps)}${list("Next time", grade.next_time)}${grade.delivery ? `\nDelivery: ${grade.delivery.confidence}\n${grade.delivery.notes.map((x) => `- ${x}`).join("\n")}\n` : ""}${grade.integrity ? `\nIntegrity: ${grade.integrity.flag} (for a person to check)\n${grade.integrity.signs.map((x) => `- ${x.at} ${x.what}`).join("\n")}\n` : ""}`
-      : "";
-    const head = `Interview lab transcript\n${new Date().toLocaleString("en-CA")} · ${clock(Math.min(talked, 999))} · ${model}\n\n`;
-    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([head + talk + feedback], { type: "text/plain" })), download: grade ? "interview-lab-transcript-and-feedback.txt" : "interview-lab-transcript.txt" });
-    a.click();
-  };
+  const download = () => save(grade ? "interview-lab-transcript-and-feedback.txt" : "interview-lab-transcript.txt", new Blob([transcriptText(lines, grade, talked, model, new Date())], { type: "text/plain" }));
 
   if (!ready) return <p className="flex items-start gap-2 rounded-md bg-warning-subtle px-4 py-3 text-[14.5px] text-warning"><AlertFilled className="mt-0.5 size-4 shrink-0" />There&rsquo;s no Gemini key on this server yet, so the lab is off.</p>;
 
+  const inCall = phase === "briefing" || phase === "connecting" || phase === "live" || phase === "closing";
   return (
     <div className="space-y-6">
+      <nav aria-label="Interview lab" className="flex gap-1.5">
+        {([["new", "New interview"], ["past", `Past interviews · ${records.length}`]] as const).map(([k, label]) => (
+          <button key={k} type="button" onClick={() => setTab(k)} disabled={inCall && k === "past"} aria-current={tab === k ? "page" : undefined}
+            className={cn("inline-flex h-9 items-center rounded-full px-4 text-[14px] font-medium transition-colors disabled:opacity-40", tab === k ? "bg-label text-white" : "bg-surface text-label shadow-1 hover:bg-fill-1")}>{label}</button>
+        ))}
+      </nav>
+      {tab === "past" ? <PastInterviews records={records} /> : null}
+      <div className={cn("space-y-6", tab === "past" && "hidden")}>
       {error ? <p role="alert" className="flex items-start gap-2 rounded-md bg-danger-subtle px-4 py-3 text-[14.5px] text-danger"><AlertFilled className="mt-0.5 size-4 shrink-0" />{error}</p> : null}
 
       {phase === "start" || phase === "reading" ? (
@@ -320,63 +442,114 @@ export function InterviewLab({ voices, ready, model }: { voices: { id: string; l
         </section>
       ) : null}
 
-      {plan && (phase === "ready" || phase === "connecting") ? (
+      {plan && phase === "ready" ? (
         <section className="card space-y-4 p-5 sm:p-6">
           <h2 className="text-[18px] font-semibold tracking-[-0.015em]">2. The conversation</h2>
-          <p className="text-[14.5px] leading-[21px] text-label-2">Two minutes, on camera, like an online meeting. The interviewer starts, and each question shows on screen. The call is recorded in this browser, so the grader can watch it. Headphones give the best sound; you can talk over the interviewer to interrupt.</p>
+          <p className="text-[14.5px] leading-[21px] text-label-2">The interview opens full screen, on camera, for the length you choose, starting with a short briefing. The interviewer starts, and each question shows on screen. The call is recorded in this browser, so the grader can watch it. Headphones give the best sound; you can talk over the interviewer to interrupt.</p>
           <div className="flex flex-wrap items-end gap-3">
             <label className="block">
               <span className="text-[14px] font-medium">Voice</span>
               <select value={voice} onChange={(e) => setVoice(e.target.value)} className="mt-1.5 block h-11 rounded-md bg-surface px-3 text-[15px] shadow-[inset_0_0_0_1px_var(--separator-strong)]">{voices.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}</select>
             </label>
-            <Button size="lg" onClick={begin} disabled={phase === "connecting"}><Mic className="size-5" />{phase === "connecting" ? "Connecting…" : "Start the two minutes"}</Button>
+            <label className="block">
+              <span className="text-[14px] font-medium">Length</span>
+              <select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} className="mt-1.5 block h-11 rounded-md bg-surface px-3 text-[15px] shadow-[inset_0_0_0_1px_var(--separator-strong)]">{lengths.map((m) => <option key={m} value={m}>{m} minutes</option>)}</select>
+            </label>
+            <Button size="lg" onClick={begin}><Maximize className="size-5" />Start the interview</Button>
             <Button variant="plain" onClick={() => { setPlan(null); setFile(null); setPhase("start"); }}>Another resume</Button>
           </div>
         </section>
       ) : null}
 
-      {phase === "live" || phase === "closing" ? (
-        <section aria-label="Interview call" className="overflow-hidden rounded-[22px] bg-[#141416] text-white shadow-[var(--elev-2)]">
-          <div className="flex items-center justify-between gap-3 px-4 py-3 text-[13px] sm:px-5">
-            <span className="flex min-w-0 items-center gap-2 font-medium"><span className="size-2 shrink-0 animate-pulse rounded-full bg-[#ff453a]" />Recording<span className="truncate text-white/55">· Discussion of Learning practice</span></span>
-            <span className={cn("font-mono text-[15px] tabular-nums", left <= 20 ? "text-[#ff9f4a]" : "text-white/85")}>{phase === "closing" ? "Wrapping up" : `${clock(left)} left`}</span>
-          </div>
-          <div className="grid gap-2 px-2 sm:grid-cols-2 sm:px-3">
-            <Tile label="Interviewer" hint={`AI · ${voices.find((v) => v.id === voice)?.id ?? ""}`} active={speaking}>
-              <div className="relative flex size-28 items-center justify-center sm:size-32">
-                <span className="absolute inset-0 rounded-full bg-[#c2550a]/25 transition-transform duration-150" style={{ transform: `scale(${speaking ? 1.12 : 0.9})` }} />
-                <span className={cn("absolute inset-3 rounded-full bg-[#c2550a]/35", speaking && "animate-ping [animation-duration:1.6s]")} />
-                <span className="relative flex size-20 items-center justify-center rounded-full bg-[#c2550a] shadow-[0_8px_30px_rgba(194,85,10,0.45)] sm:size-24"><AiSparkle className="size-9 text-white sm:size-10" /></span>
+      {(phase === "briefing" || phase === "connecting" || phase === "live" || phase === "closing") && typeof document !== "undefined" ? createPortal(
+        <div className="fixed inset-0 z-[80] overflow-y-auto bg-[#0e0e10] text-white" role="dialog" aria-modal="true" aria-label={phase === "briefing" ? "Before the interview" : "Interview call"}>
+          {phase === "briefing" || phase === "connecting" ? (
+            <div className="mx-auto flex min-h-full max-w-6xl flex-col justify-center gap-8 px-5 py-10 lg:flex-row lg:items-center lg:gap-12">
+              <div className="min-w-0 flex-1">
+                <span className="inline-flex items-center gap-2 rounded-full bg-[#c2550a]/20 px-3 py-1 text-[13px] font-semibold text-[#ffb27a]"><AiSparkle className="size-4" />AI-based interview</span>
+                <h2 className="mt-4 font-serif text-[34px] leading-[40px] tracking-[-0.01em] sm:text-[42px] sm:leading-[48px]">Your Discussion of Learning</h2>
+                <p className="mt-3 max-w-xl text-[17px] leading-[26px] text-white/75">A practice interview with an <strong className="text-white">AI interviewer</strong>. It has read your resume and will ask about your experience. There are no trick questions and no right answers.</p>
+                <ol className="mt-6 space-y-3.5">
+                  {[
+                    ["You'll hear each question", "and see it on screen. The interviewer asks one question at a time and follows up on what you say."],
+                    ["Answer out loud, in your own words", "with real examples: what happened, what you did yourself, what you learned, and where you've used it since."],
+                    ["Take your time", "It's fine to pause and think, or to ask for a question again. You can talk over the interviewer to interrupt."],
+                    [`It lasts ${minutes} minutes`, "The time left is at the top. Near the end, the interviewer wraps up and says goodbye."],
+                    ["It's recorded", "Your camera and both voices are recorded, so the interview can be reviewed and given feedback."],
+                    ["Keep it to yourself", "A quiet room, your face in view, no notes or other screens. Headphones give the best sound."],
+                  ].map(([t, d], i) => (
+                    <li key={i} className="flex gap-3.5 text-[15.5px] leading-[23px]">
+                      <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-white/10 text-[13px] font-semibold">{i + 1}</span>
+                      <span><strong className="font-semibold text-white">{t}</strong> <span className="text-white/70">{d}</span></span>
+                    </li>
+                  ))}
+                </ol>
               </div>
-            </Tile>
-            <Tile label="You" hint="Student" active={!speaking && level > 0.06}>
-              {camera ? <video ref={selfView} muted playsInline className="absolute inset-0 size-full -scale-x-100 object-cover" /> : <span className="flex size-20 items-center justify-center rounded-full bg-white/10 text-[28px] font-semibold">S</span>}
-              <span className="absolute bottom-3 right-3 flex h-7 items-end gap-[3px] rounded-full bg-black/45 px-2 py-1.5" aria-hidden>{[0.5, 1, 0.7].map((k, i) => <span key={i} className="w-[3px] rounded-full bg-white transition-[height] duration-100" style={{ height: `${Math.max(3, Math.min(16, level * 60 * k))}px` }} />)}</span>
-            </Tile>
-          </div>
-          <div className="px-4 pb-1 pt-4 sm:px-6" aria-live="polite">
-            <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#ff9f4a]">The interviewer asks</p>
-            <p className="mt-1 min-h-[52px] text-[18px] leading-[26px] text-white sm:text-[20px] sm:leading-[29px]">{lines.filter((l) => l.who === "ai").at(-1)?.text ?? "Joining…"}</p>
-          </div>
-          <div className="flex items-center justify-center gap-3 px-4 pb-5 pt-3">
-            <span className="flex size-12 items-center justify-center rounded-full bg-white/10" title="Microphone on"><Mic className="size-5" /></span>
-            {camera ? <span className="flex size-12 items-center justify-center rounded-full bg-white/10" title="Camera on"><Video className="size-5" /></span> : null}
-            <button type="button" onClick={finish} className="flex h-12 items-center gap-2 rounded-full bg-[#e5372b] px-5 text-[15px] font-semibold text-white transition-colors hover:bg-[#c92d22] active:scale-[0.97]"><PhoneOff className="size-5" />End now</button>
-          </div>
-        </section>
+              <div className="w-full shrink-0 lg:w-[420px]">
+                <div className="relative aspect-video overflow-hidden rounded-[18px] bg-[#1d1d20] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]">
+                  {camera ? <video ref={attachCamera} muted playsInline className="absolute inset-0 size-full -scale-x-100 object-cover" /> : <span className="absolute inset-0 flex items-center justify-center text-[14px] text-white/60">No camera: the interview will be audio only</span>}
+                  <span className="absolute bottom-3 left-3 rounded-full bg-black/55 px-2.5 py-1 text-[12.5px] font-medium">You</span>
+                </div>
+                <div className="mt-4 space-y-2.5 rounded-[16px] bg-white/[0.06] p-4 text-[14.5px]">
+                  <p className="flex items-center gap-2.5"><Check className={cn("size-4", camera ? "text-[#5ad17a]" : "text-white/40")} />{camera ? "Camera on" : "Camera not found"}</p>
+                  <div className="flex items-center gap-2.5"><Check className={cn("size-4", level > 0.04 ? "text-[#5ad17a]" : "text-white/40")} /><span className="flex-1">{level > 0.04 ? "Microphone hears you" : "Say something to test your microphone"}</span>
+                    <span className="flex h-4 items-end gap-[3px]" aria-hidden>{[0.4, 0.7, 1, 0.7, 0.4].map((k, i) => <span key={i} className="w-[3px] rounded-full bg-[#5ad17a] transition-[height] duration-100" style={{ height: `${Math.max(3, Math.min(16, level * 70 * k))}px` }} />)}</span>
+                  </div>
+                  <p className="flex items-center gap-2.5 text-white/70"><Headphones className="size-4" />Headphones recommended</p>
+                </div>
+                {error ? <p role="alert" className="mt-4 rounded-md bg-[#e5372b]/20 px-4 py-3 text-[14px] text-[#ffb4ae]">{error}</p> : null}
+                <div className="mt-5 flex flex-wrap gap-3">
+                  <button type="button" onClick={go} disabled={phase === "connecting"} className="inline-flex h-[52px] flex-1 items-center justify-center gap-2 rounded-full bg-[#c2550a] px-6 text-[17px] font-semibold text-white shadow-[0_6px_24px_rgba(194,85,10,0.4)] transition-colors hover:bg-[#a9490a] disabled:opacity-60">{phase === "connecting" ? "Connecting…" : "I'm ready, begin"}</button>
+                  <button type="button" onClick={leave} disabled={phase === "connecting"} className="inline-flex h-[52px] items-center rounded-full bg-white/10 px-5 text-[15px] font-medium hover:bg-white/15">Not now</button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <section aria-label="Interview call" className="relative h-full min-h-[480px] w-full">
+              {camera ? <video ref={attachCamera} muted playsInline className="absolute inset-0 size-full -scale-x-100 object-cover" /> : <div className="absolute inset-0 flex items-center justify-center"><span className="flex size-28 items-center justify-center rounded-full bg-white/10 text-[40px] font-semibold">S</span></div>}
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/60 to-transparent" />
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-64 bg-gradient-to-t from-black/80 to-transparent" />
+              <div className="absolute left-4 top-4 flex items-center gap-2 sm:left-6 sm:top-6">
+                <span className="flex items-center gap-2 rounded-full bg-black/55 px-3 py-1.5 text-[13px] font-semibold backdrop-blur"><span className="size-2 animate-pulse rounded-full bg-[#ff453a]" />Recording</span>
+                <span className={cn("rounded-full bg-black/55 px-3 py-1.5 font-mono text-[14px] tabular-nums backdrop-blur", left <= 20 && "text-[#ffb27a]")}>{phase === "closing" ? "Wrapping up" : `${clock(left)} left`}</span>
+                {!isFull ? <button type="button" onClick={() => fullScreen(true)} className="flex items-center gap-1.5 rounded-full bg-black/55 px-3 py-1.5 text-[13px] font-medium backdrop-blur hover:bg-black/70"><Maximize className="size-3.5" />Full screen</button> : null}
+              </div>
+              <div className={cn("absolute right-4 top-4 w-36 overflow-hidden rounded-[14px] bg-[#1d1d20] transition-shadow duration-200 sm:right-6 sm:top-6 sm:w-56", speaking ? "shadow-[0_0_0_3px_#ff9f4a,0_10px_30px_rgba(0,0,0,0.5)]" : "shadow-[0_0_0_1px_rgba(255,255,255,0.12),0_10px_30px_rgba(0,0,0,0.5)]")}>
+                <div className="relative flex aspect-video items-center justify-center bg-gradient-to-br from-[#2a1a10] to-[#1d1d20]">
+                  <span className={cn("absolute size-16 rounded-full bg-[#c2550a]/30 sm:size-20", speaking && "animate-ping [animation-duration:1.6s]")} />
+                  <span className="relative flex size-12 items-center justify-center rounded-full bg-[#c2550a] sm:size-14"><AiSparkle className="size-6 text-white sm:size-7" /></span>
+                </div>
+                <p className="flex items-center justify-between px-2.5 py-1.5 text-[12px] font-medium"><span>AI interviewer</span><span className="text-white/55">{speaking ? "Speaking" : "Listening"}</span></p>
+              </div>
+              <div className="absolute inset-x-0 bottom-24 px-4 sm:bottom-28 sm:px-10" aria-live="polite">
+                <div className="mx-auto max-w-3xl rounded-[18px] bg-black/55 px-5 py-4 backdrop-blur-md sm:px-6">
+                  <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#ffb27a]">{phase === "closing" ? "Time's up" : "The interviewer asks"}</p>
+                  <p className="mt-1 text-[18px] leading-[26px] sm:text-[22px] sm:leading-[31px]">{lines.filter((l) => l.who === "ai").at(-1)?.text ?? "Joining…"}</p>
+                </div>
+              </div>
+              <div className="absolute inset-x-0 bottom-5 flex items-center justify-center gap-3 sm:bottom-7">
+                <span className="flex h-12 items-center gap-2 rounded-full bg-black/55 px-4 backdrop-blur" title="Microphone on"><Mic className="size-5" /><span className="flex h-4 items-end gap-[3px]" aria-hidden>{[0.5, 1, 0.7].map((k, i) => <span key={i} className="w-[3px] rounded-full bg-white transition-[height] duration-100" style={{ height: `${Math.max(3, Math.min(16, level * 60 * k))}px` }} />)}</span></span>
+                {camera ? <span className="flex size-12 items-center justify-center rounded-full bg-black/55 backdrop-blur" title="Camera on"><Video className="size-5" /></span> : null}
+                <button type="button" onClick={finish} className="flex h-12 items-center gap-2 rounded-full bg-[#e5372b] px-5 text-[15px] font-semibold text-white transition-colors hover:bg-[#c92d22] active:scale-[0.97]"><PhoneOff className="size-5" />End interview</button>
+              </div>
+            </section>
+          )}
+        </div>,
+        document.body,
       ) : null}
 
       {phase === "done" ? (
         <section className="card space-y-5 p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-[18px] font-semibold tracking-[-0.015em]">Finished · {clock(Math.min(talked, 999))} talked</h2>
-            {recording ? <span className="text-[13px] text-label-2">Recording {(recording.blob.size / 1e6).toFixed(1)} MB, kept in this browser only</span> : null}
+            <span className="text-[13px] text-label-2">{saving === "saving" ? "Saving…" : saving === "saved" ? `Saved to Past interviews${recording ? `, with the recording (${(recording.blob.size / 1e6).toFixed(1)} MB)` : ""}` : saving === "failed" ? "Not saved" : ""}</span>
           </div>
           {recording ? <video src={recording.url} controls playsInline className="aspect-video w-full rounded-lg bg-black" /> : null}
           <div className="flex flex-wrap gap-3">
-            <Button onClick={gradeIt} disabled={!lines.some((l) => l.who === "you") || grading || !!grade}><AiSparkle className="size-4" />{grading ? (recording ? "Watching and grading…" : "Grading…") : grade ? "Graded" : "Grade the interview"}</Button>
+            <Button onClick={gradeIt} disabled={!recordId || !lines.some((l) => l.who === "you") || grading || !!grade}><AiSparkle className="size-4" />{grading ? (recording ? "Watching and grading…" : "Grading…") : grade ? "Graded" : "Grade the interview"}</Button>
             <Button variant="bordered" onClick={download} disabled={!lines.length}><Download className="size-4" />{grade ? "Transcript and feedback" : "Transcript"}</Button>
             {recording ? <a href={recording.url} download={`interview-lab.${recording.type.includes("mp4") ? "mp4" : "webm"}`} className="inline-flex h-11 items-center gap-2 rounded-full bg-surface px-5 text-[15px] font-semibold text-label shadow-[inset_0_0_0_1px_var(--separator-strong)] hover:bg-surface-2"><Video className="size-4" />Video</a> : null}
+            {saving === "failed" ? <Button variant="bordered" onClick={() => keep(recording)}>Save again</Button> : null}
             <Button variant="plain" onClick={() => setPhase("ready")}><RotateCcw className="size-4" />Talk again</Button>
             <Button variant="plain" onClick={() => { setPlan(null); setFile(null); setLines([]); setGrade(null); setPhase("start"); }}>Another resume</Button>
           </div>
@@ -399,16 +572,81 @@ export function InterviewLab({ voices, ready, model }: { voices: { id: string; l
       ) : null}
 
       {grade ? <Feedback grade={grade} /> : null}
+      </div>
     </div>
   );
 }
 
-function Tile({ label, hint, active, children }: { label: string; hint: string; active: boolean; children: ReactNode }) {
+/** Every saved interview, newest first: watch it, read it, grade it, download it, or delete it completely. */
+function PastInterviews({ records }: { records: SavedRecord[] }) {
+  const router = useRouter();
+  const [open, setOpen] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  async function remove(r: SavedRecord) {
+    if (!window.confirm(`Delete this interview completely? The recording (video and sound), the transcript, the questions and the feedback are all removed. This can't be undone.`)) return;
+    setBusy(r.id); setError("");
+    const res = await fetch(`/api/interview-lab/records/${r.id}`, { method: "DELETE" }).catch(() => null);
+    const j = res ? await res.json().catch(() => ({})) : {};
+    setBusy(null);
+    if (!res?.ok) { setError(j.error ?? "That didn't work."); return; }
+    router.refresh();
+  }
+  async function grade(r: SavedRecord) {
+    setBusy(r.id); setError("");
+    const res = await fetch("/api/interview-lab/grade", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ record: r.id }) }).catch(() => null);
+    const j = res ? await res.json().catch(() => ({})) : {};
+    setBusy(null);
+    if (!res?.ok) { setError(j.error ?? "Grading didn't work."); return; }
+    router.refresh();
+  }
+  async function video(r: SavedRecord) {
+    if (!r.video) return;
+    const res = await fetch(r.video).catch(() => null);
+    if (!res?.ok) { setError("The recording couldn't be downloaded. Reload the page and try again."); return; }
+    save(`interview-lab-${r.at.slice(0, 10)}.${r.videoType?.includes("mp4") ? "mp4" : "webm"}`, await res.blob());
+  }
+  if (!records.length) return <section className="card p-8 text-center"><p className="text-[16px] font-semibold">No interviews yet</p><p className="mt-1 text-[14px] text-label-2">Each finished interview is saved here, with its recording.</p></section>;
   return (
-    <div className={cn("relative flex aspect-video items-center justify-center overflow-hidden rounded-[16px] bg-[#232326] transition-shadow duration-200", active ? "shadow-[inset_0_0_0_3px_#ff9f4a]" : "shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)]")}>
-      {children}
-      <span className="absolute bottom-3 left-3 rounded-full bg-black/55 px-2.5 py-1 text-[12.5px] font-medium">{label}<span className="text-white/60"> · {hint}</span></span>
-    </div>
+    <section className="card p-2 sm:p-3" aria-label="Past interviews">
+      {error ? <p role="alert" className="m-3 flex items-start gap-2 rounded-md bg-danger-subtle px-4 py-3 text-[14.5px] text-danger"><AlertFilled className="mt-0.5 size-4 shrink-0" />{error}</p> : null}
+      <ul className="divide-y divide-separator">
+        {records.map((r) => {
+          const shown = open === r.id;
+          return (
+            <li key={r.id}>
+              <button type="button" onClick={() => setOpen(shown ? null : r.id)} aria-expanded={shown} className="flex w-full flex-wrap items-center gap-x-4 gap-y-1.5 rounded-lg px-3 py-3 text-left hover:bg-fill-1">
+                <span className="min-w-0 flex-1 basis-60">
+                  <span className="block truncate text-[15px] font-medium">{r.label || "Resume"}</span>
+                  <span className="block text-[13px] text-label-2">{new Date(r.at).toLocaleString("en-CA", { dateStyle: "medium", timeStyle: "short" })} · {clock(r.talked)} talked{r.video ? " · recorded" : ""}{r.by ? ` · ${r.by}` : ""}</span>
+                </span>
+                {r.grade ? <Pill v={r.grade.grade} /> : <span className="text-[13px] text-label-2">Not graded</span>}
+                {r.grade?.integrity && r.grade.integrity.flag !== "None seen" ? <Pill v={r.grade.integrity.flag} /> : null}
+                <ChevronDown className={cn("size-4 shrink-0 text-label-2 transition-transform", shown && "rotate-180")} />
+              </button>
+              {shown ? (
+                <div className="space-y-5 px-3 pb-5 pt-2">
+                  {r.video ? <video src={r.video} controls playsInline preload="metadata" className="aspect-video w-full rounded-lg bg-black" /> : <p className="text-[14px] text-label-2">No recording was kept for this one.</p>}
+                  <div className="flex flex-wrap gap-3">
+                    {!r.grade ? <Button onClick={() => grade(r)} disabled={busy === r.id || !r.lines.some((l) => l.who === "you")}><AiSparkle className="size-4" />{busy === r.id ? "Grading…" : "Grade the interview"}</Button> : null}
+                    <Button variant="bordered" onClick={() => save(`interview-lab-${r.at.slice(0, 10)}.txt`, new Blob([transcriptText(r.lines, r.grade, r.talked, r.model, new Date(r.at))], { type: "text/plain" }))}><Download className="size-4" />{r.grade ? "Transcript and feedback" : "Transcript"}</Button>
+                    {r.video ? <Button variant="bordered" onClick={() => video(r)}><Video className="size-4" />Video{r.videoBytes ? ` · ${(r.videoBytes / 1e6).toFixed(1)} MB` : ""}</Button> : null}
+                    <Button variant="destructive" onClick={() => remove(r)} disabled={busy === r.id}><Trash2 className="size-4" />Delete completely</Button>
+                  </div>
+                  {r.grade ? <Feedback grade={r.grade} /> : null}
+                  <details className="text-[14px]">
+                    <summary className="cursor-pointer font-medium text-accent-text">The plan and the transcript</summary>
+                    <p className="mt-3 text-[14.5px] leading-[21px]">{r.summary}</p>
+                    <ol className="mt-2 list-decimal space-y-1 pl-5 text-[14px] leading-[20px] text-label-2">{r.questions.map((q, i) => <li key={i}><span className="font-medium text-label">{q.theme}.</span> {q.question}</li>)}</ol>
+                    <div className="mt-4 space-y-2">{r.lines.map((l, i) => <p key={i} className="text-[14px] leading-[20px]"><span className="font-mono text-[12px] text-label-2">{clock(l.at)}</span> <span className="font-semibold">{l.who === "ai" ? "Interviewer" : "Student"}:</span> {l.text}</p>)}</div>
+                  </details>
+                </div>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
