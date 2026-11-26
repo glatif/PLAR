@@ -47,6 +47,7 @@ Team-internal notes that keep the project's working context in this folder. They
 | 2026-11-24 | **Course-based pathway** added for the case study (credit for COMP 2681 and COMP 3541, judged on learning outcomes). Not in the stakeholders' materials: **a proposal to confirm**. | Project lead |
 | 2026-11-24 | **Logo:** the open book with a star (`Resources/branding/plar-logo.svg`). In the app: white on a tangerine tile. `node Resources/branding/build-icons.mjs` rebuilds the favicon and app icons from it. The two older teal PDFs still carry the old mark. | Project lead |
 | 2026-11-25 | **Real AI test of the case study** passed, with fixes: numbers come from the app, not AI (credit room is counted from the Program Plan); assessors go out as A, B, C. Employer names are still sent: to decide before any real student work. Results in `case-study/results/`. | Project team |
+| 2026-11-26 | **Stated plans, for the department video:** AI costs will come down further once AI moves to **Microsoft Copilot through TRU's own subscription**. **Real-time AI in the interview** is in progress: AI asks questions, notes the answers and gives the assessors feedback. Still to confirm with the department (Q-INT-1). | Project lead |
 | 2026-10-22 | Keep **documented facts**, **assumptions** and **proposals** visibly separate in every doc. | Project lead |
 
 ## Key findings to remember
