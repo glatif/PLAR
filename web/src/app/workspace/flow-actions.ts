@@ -35,6 +35,7 @@ const steps: Record<string, { run: (db: Db, f: FormData) => Reply; done: string 
   save_summary: { done: "Draft saved.", run: (db, f) => db.from("feedback_rounds").update({ summary: s(f, "summary") }).eq("id", s(f, "round")) },
   release_feedback: { done: "Feedback released to the student.", run: (db, f) => db.rpc("advisor_release_feedback", { p_case: id(f), p_summary: s(f, "summary") }) },
   send_for_approval: { done: "Sent for approval.", run: (db, f) => db.rpc("advisor_send_for_approval", { p_case: id(f), p_note: s(f, "note") }) },
+  keep_suggestions: { done: "Kept. The student sees them when you release.", run: (db, f) => db.from("feedback_comments").update({ state: "kept" }).eq("round_id", s(f, "round")).eq("state", "suggested") },
   mark_comment: { done: "Saved.", run: (db, f) => db.rpc("student_mark_comment", { p_comment: s(f, "comment"), p_done: yes(f, "done") }) },
   request_extension: { done: "Request sent.", run: (db, f) => db.rpc("student_request_extension", { p_case: id(f), p_weeks: n(f, "weeks"), p_reason: s(f, "reason") }) },
   decide_extension: { done: "Saved.", run: (db, f) => db.rpc("advisor_decide_extension", { p_extension: s(f, "extension"), p_approve: s(f, "decision") === "approve" }) },

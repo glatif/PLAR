@@ -76,10 +76,10 @@ Tick each line as you go. "Check" lines are what should happen; if one doesn't, 
 2. **First pass with AI**, then **Add to the round**.
    - Check: suggestions appear in purple under "AI suggestions to decide on". They should mention outcome **3541-2** (too short, no evidence), the **missing student number**, the **resume gap** and **Evidence 10** (no reason given).
 3. Before you release anything, check as Alex: **Feedback** shows nothing yet.
-4. **Keep** some, **edit** one and **Keep**, **Dismiss** one, **Delete** one.
+4. **Keep** some, **edit** one and **Keep**, **Dismiss** one, **Delete** one. (**Keep all** at the top keeps every suggestion still waiting.)
 5. Add your own: **Add a comment**, choose a part, paste an exact sentence into **Passage**, write a comment, and try **From the comment library**.
 6. **Portfolio** tab: check the passages are highlighted, and the comment count shows beside each part.
-7. Write or edit the summary → **Release feedback**.
+7. Write or edit the summary → **Release feedback**. If any suggestion is still waiting, a warning says the student won't see it, and the release asks you to confirm. Suggestions you haven't kept are dropped when you release.
 8. Alex → **Feedback**. Check: only the comments you kept, plus your summary. **Mark as done** on one, then **undo**. Open a part from a comment: the passage is highlighted.
 
 ### 7. Second round and final submission

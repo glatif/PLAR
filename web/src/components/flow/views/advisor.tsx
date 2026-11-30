@@ -114,7 +114,7 @@ export async function FeedbackTab({ c, role, ai }: Ctx) {
             {round.student_note ? <><br />The student&rsquo;s note: &ldquo;{round.student_note}&rdquo;</> : null}
           </Note>
           <AiPanel feature="feedback" reference={c.reference} runs={c.runs.filter((r) => r.created_at >= round.requested_at)} enabled={ai("feedback")} names={names(c)} use="comments" />
-          {suggested.length ? <Panel title={`AI suggestions to decide on (${suggested.length})`}><p className="-mt-2 mb-4 text-[14px] text-label-2">Keep, change or dismiss each one. The student only ever sees what you keep.</p><div className="grid gap-3">{suggested.map((x) => <CommentCard key={x.id} c={c} comment={x} mode="advisor" />)}</div></Panel> : null}
+          {suggested.length ? <Panel title={`AI suggestions to decide on (${suggested.length})`} aside={<StepForm name="keep_suggestions" values={{ case: c.id, round: round.id }} quiet><Submit size="sm" variant="secondary">Keep all {suggested.length}</Submit></StepForm>}><p className="-mt-2 mb-4 text-[14px] text-label-2">Keep, change or dismiss each one. The student only ever sees what you keep.</p><div className="grid gap-3">{suggested.map((x) => <CommentCard key={x.id} c={c} comment={x} mode="advisor" />)}</div></Panel> : null}
           <Panel title={`Your comments (${kept.length})`}>
             <div className="grid gap-3">{kept.map((x) => <CommentCard key={x.id} c={c} comment={x} mode="advisor" />)}</div>
             {!kept.length ? <p className="text-[14.5px] text-label-2">None yet.</p> : null}
@@ -124,8 +124,11 @@ export async function FeedbackTab({ c, role, ai }: Ctx) {
           <Panel title={round.kind === "final" ? "Ask for changes" : "Release the feedback"} tone={round.kind === "final" ? undefined : "accent"}>
             <StepForm key={round.summary} name="release_feedback" values={{ case: c.id, round: round.id }}>
               <Field label="Summary for the student"><Textarea name="summary" rows={5} defaultValue={round.summary} required /></Field>
-              <p className="my-3 text-[14px] text-label-2">Releases {kept.length} comments and this summary. The student&rsquo;s sections open for changes again.{suggested.length ? ` ${suggested.length} undecided AI suggestions are dismissed.` : ""}</p>
-              <div className="flex flex-wrap gap-2"><Submit variant={round.kind === "final" ? "secondary" : "primary"} confirm="Release this feedback to the student?">{round.kind === "final" ? "Send back for changes" : "Release feedback"}</Submit><Submit name="step" value="save_summary" variant="neutral">Save draft</Submit></div>
+              <p className="my-3 text-[14px] text-label-2">Releases {kept.length} {kept.length === 1 ? "comment" : "comments"} and this summary. The student&rsquo;s sections open for changes again.</p>
+              {suggested.length ? (
+                <div className="mb-3"><Note tone="warning"><strong>{suggested.length} AI {suggested.length === 1 ? "suggestion isn't" : "suggestions aren't"} kept yet.</strong> The student only sees what you keep, so releasing now drops {suggested.length === 1 ? "it" : "them"}. Keep or dismiss each one above, or keep them all.</Note></div>
+              ) : null}
+              <div className="flex flex-wrap gap-2"><Submit variant={round.kind === "final" ? "secondary" : "primary"} confirm={suggested.length ? `${suggested.length} AI ${suggested.length === 1 ? "suggestion isn't" : "suggestions aren't"} kept, so the student won't see ${suggested.length === 1 ? "it" : "them"}: they'll get ${kept.length} ${kept.length === 1 ? "comment" : "comments"} and the summary. Release anyway?` : kept.length ? `Release this feedback to the student: ${kept.length} ${kept.length === 1 ? "comment" : "comments"} and the summary?` : "There are no comments, only the summary. Release it to the student?"}>{round.kind === "final" ? "Send back for changes" : "Release feedback"}</Submit><Submit name="step" value="save_summary" variant="neutral">Save draft</Submit></div>
             </StepForm>
           </Panel>
         </>
