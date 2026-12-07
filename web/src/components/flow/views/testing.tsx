@@ -11,9 +11,11 @@ import { formatDate, formatDateTime, stageMeta, todayISO } from "@/lib/format";
 const ALEX = "student@demo.test";
 const size = (b: number) => (b >= 1_000_000 ? `${(b / 1_000_000).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1000))} KB`);
 const title = (path: string) => path.split("/").at(-1)!.replace(/\.(pdf|docx)$/, "").replace(/^(\d+)-/, "$1. ").replaceAll("-", " ");
+// Portfolio files in the order of the portfolio's parts.
+const PARTS = ["Cover-letter", "Resume", "Demonstration", "Evidence", "Reference", "Statement"];
+const rank = (path: string) => { const i = PARTS.findIndex((p) => path.split("/").at(-1)!.startsWith(p)); return i < 0 ? 99 : i; };
 const groups = [
-  { title: "Portfolio documents", hint: "Upload these as Alex: resume, cover letter, the two course responses and the rest.", test: (p: string) => p.startsWith("1-student/") && !p.startsWith("1-student/evidence/") },
-  { title: "Evidence", hint: "Eighteen pieces, numbered as the responses refer to them.", test: (p: string) => p.startsWith("1-student/evidence/") },
+  { title: "Portfolio documents", hint: "Upload these as Alex in My portfolio, one part at a time: the cover letter, the resume (Word), both Demonstration of Learning files, both evidence files (17 numbered pieces) and the reference letter. The Statement of Authenticity is signed online; this copy is for reference.", test: (p: string) => p.startsWith("1-student/") },
   { title: "University documents", hint: "The two course outlines, the Program Plan, and a Degree Works audit for the advisor to upload at the credit-room check.", test: (p: string) => p.startsWith("2-university/") },
 ];
 
@@ -63,7 +65,7 @@ export async function AdminTesting() {
         <p className="mb-4 text-[14.5px] leading-[21px] text-label-2">Alex Morgan is a self-taught web designer asking for COMP 2681 and COMP 3541. Everything here is made up.</p>
         <div className="grid gap-6 lg:grid-cols-3">
           {groups.map((g) => {
-            const files = testFiles.filter((x) => g.test(x.path));
+            const files = testFiles.filter((x) => g.test(x.path)).sort((a, b) => rank(a.path) - rank(b.path));
             return (
               <section key={g.title} className="min-w-0">
                 <h3 className="text-[15px] font-semibold">{g.title} <span className="font-normal text-label-2">· {files.length}</span></h3>

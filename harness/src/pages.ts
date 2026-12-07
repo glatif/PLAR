@@ -31,7 +31,6 @@ for (const [who, role] of roles) {
       for (const t of await page.locator("nav[aria-label='Parts of this case'] a").evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).getAttribute("href")!))) paths.add(t);
     }
   }
-  if (role === "student") for (const h of ["/workspace/student/portfolio/new?kind=resume"]) paths.add(h);
   const phone = await as(browser, who, 390);
   console.log(`\n${role}: ${paths.size} pages`);
   for (const path of paths) {

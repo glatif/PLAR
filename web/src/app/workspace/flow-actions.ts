@@ -119,19 +119,6 @@ export async function saveAnswers(_p: StepState, f: FormData): Promise<StepState
   return put("questionnaire_responses", { case_id: id(f) }, { answers });
 }
 
-export async function saveDocument(_p: StepState, f: FormData): Promise<StepState> {
-  const fields = { title: s(f, "title") || "Untitled", content: String(f.get("content") ?? "").slice(0, 200_000), description: s(f, "description"), evidence_no: s(f, "evidence_no") || null, criterion_id: s(f, "criterion") || null };
-  const doc = s(f, "doc");
-  if (doc) {
-    const db = await createClient();
-    const { data, error } = await db.from("documents").update(fields).eq("id", doc).select("id");
-    if (error || !data?.length) return { error: error ? explain(error) : "This section is locked while your advisor reads it." };
-    refresh();
-    return { ok: true, message: "Saved." };
-  }
-  return write((db) => db.from("documents").insert({ ...fields, case_id: id(f), kind: s(f, "kind") }));
-}
-
 export async function deleteDocument(_p: StepState, f: FormData): Promise<StepState> {
   const db = await createClient();
   const { data: doc } = await db.from("documents").select("file_path").eq("id", s(f, "doc")).maybeSingle();
@@ -224,8 +211,6 @@ export async function loadSamples(_p: StepState, f: FormData): Promise<StepState
   const viewer = await getViewer();
   if (viewer?.email !== "student@demo.test") return { error: "Samples are only for the demo student." };
   const db = await createClient();
-  const { data: criteria } = await db.from("criteria").select("id, code");
-  const crit = (code?: string) => criteria?.find((k) => k.code === code)?.id ?? null;
   const what = s(f, "what");
   if (what === "readiness") {
     const { data: qs } = await db.from("questionnaire_questions").select("position");
@@ -234,10 +219,10 @@ export async function loadSamples(_p: StepState, f: FormData): Promise<StepState
     if (!has?.length) await db.from("documents").insert({ case_id: id(f), kind: "resume", title: "Resume", content: caseStudy.resume });
     return put("questionnaire_responses", { case_id: id(f) }, { answers });
   }
-  const { data: existing } = await db.from("documents").select("kind, criterion_id, evidence_no").eq("case_id", id(f));
-  const rows = (caseStudy.documents as { kind: string; title: string; content: string; code?: string; no?: string; description?: string }[])
-    .map((d) => ({ case_id: id(f), kind: d.kind, title: d.title, content: d.content, criterion_id: crit(d.code), evidence_no: d.no ?? null, description: d.description ?? "" }))
-    .filter((d) => !existing?.some((e) => e.kind === d.kind && (d.kind === "demonstration" ? e.criterion_id === d.criterion_id : d.evidence_no ? e.evidence_no === d.evidence_no : true)));
+  const { data: existing } = await db.from("documents").select("kind, title").eq("case_id", id(f));
+  const rows = (caseStudy.documents as { kind: string; title: string; content: string; description?: string }[])
+    .map((d) => ({ case_id: id(f), kind: d.kind, title: d.title, content: d.content, description: d.description ?? "" }))
+    .filter((d) => !existing?.some((e) => e.kind === d.kind && (e.title === d.title || ["cover_letter", "resume"].includes(d.kind))));
   if (!rows.length) return { ok: true, message: "The samples are already here." };
   return write((d) => d.from("documents").insert(rows), `${rows.length} sample sections added.`);
 }

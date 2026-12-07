@@ -1,8 +1,9 @@
 """Builds the case study's files into case-study/files. Run: python3 case-study/build_documents.py"""
-import html, json, os, re, subprocess, sys, tempfile
+import html, json, os, re, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from docx import Document
 from docx.shared import Pt
+from pypdf import PdfWriter
 import content as c
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -33,7 +34,8 @@ def md(t):
 
 jobs = []
 def pdf(name, body):
-    doc = f"<!doctype html><meta charset=utf-8><style>{CSS}</style>{body}<p class=s>{FOOT}</p>"
+    title = os.path.splitext(os.path.basename(name))[0].replace("-", " ")
+    doc = f"<!doctype html><meta charset=utf-8><title>{html.escape(title)}, {c.STUDENT['name']} (synthetic sample)</title><style>{CSS}</style>{body}<p class=s>{FOOT}</p>"
     jobs.append((name, doc))
 def render(job):
     name, doc = job; path = os.path.join(OUT, name); os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -75,28 +77,43 @@ BODIES = {
 }
 
 os.makedirs(OUT, exist_ok=True)
-docx("1-student/Cover-letter.docx", c.COVER_LETTER)
+# The student's files follow the portfolio's parts (2026-12-08): cover letter, resume, Demonstration of Learning,
+# evidence and reference letters, all PDF except the resume. Files from the earlier layout are removed.
+STU = os.path.join(OUT, "1-student")
+for old in ["Cover-letter.docx", "Table-of-contents.docx", "Evidence-list.docx"] + [f"Responses-{k['code'].replace(' ', '-')}.docx" for k in c.COURSES]:
+    if os.path.exists(os.path.join(STU, old)): os.remove(os.path.join(STU, old))
+shutil.rmtree(os.path.join(STU, "evidence"), ignore_errors=True)
+pdf("1-student/Cover-letter.pdf", md(c.COVER_LETTER))
 docx("1-student/Resume.docx", c.RESUME)
-docx("1-student/Table-of-contents.docx", c.CONTENTS)
 for k in c.COURSES:
-    t = f"# Written responses: {k['code']} {k['title']}\n\n" + "\n\n".join(f"## Outcome {code}: {title}\n\n{c.RESPONSES[code]}" for code, title, _ in k["outcomes"])
-    docx(f"1-student/Responses-{k['code'].replace(' ', '-')}.docx", t)
-docx("1-student/Evidence-list.docx", "# Evidence list\n\n" + "\n".join(f"- **Evidence {n}. {t}** (outcomes {', '.join(o)}). {d}" for n, t, o, d in c.EVIDENCE))
+    t = f"# Demonstration of Learning: {k['code']} {k['title']}\n\n" + "\n\n".join(f"## Outcome {code}: {title}\n\n{c.RESPONSES[code]}" for code, title, _ in k["outcomes"])
+    pdf(f"1-student/Demonstration-of-Learning-{k['code'].replace(' ', '-')}.pdf", md(t))
 pdf("1-student/Statement-of-Authenticity.pdf", f"<p class=k>Statement of Authenticity and Confidentiality</p><h1>{c.STUDENT['name']}</h1><p>I confirm that this portfolio is entirely my own work, that the evidence is genuine, and that I have permission to share it. I have removed personal details of other people.</p><p>Signed: <b>{c.STUDENT['name']}</b></p><p class=m>The platform asks for this signature online; this page is for reference.</p>")
+# Evidence: one page per piece, then joined into two PDFs (a portfolio takes up to 10 evidence files).
+# Piece 16, the letter of reference, is its own file under reference letters.
+EVIDENCE_FILES = {"1-student/Evidence-1-to-9.pdf": [n for n, *_ in c.EVIDENCE if int(n) <= 9], "1-student/Evidence-10-to-18.pdf": [n for n, *_ in c.EVIDENCE if int(n) >= 10 and n != "16"]}
 for n, t, o, d in c.EVIDENCE:
-    body = md(c.REFERENCE_LETTER) if n == "16" else BODIES[n]
-    pdf(f"1-student/evidence/{int(n):02d}-{re.sub(r'[^A-Za-z0-9]+', '-', t).strip('-')[:48]}.pdf", f"<p class=k>Evidence {n} · outcomes {', '.join(o)}</p><h1>{html.escape(t)}</h1><p class=m>{html.escape(d)}</p>{body}")
+    if n == "16":
+        pdf("1-student/Reference-letter-Mapleframe-Labs.pdf", f"<p class=k>Letter of reference</p><h1>{html.escape(t)}</h1>{md(c.REFERENCE_LETTER)}")
+        continue
+    pdf(f"_pieces/{int(n):02d}.pdf", f"<p class=k>Evidence {n} · supports outcomes {', '.join(o)}</p><h1>{html.escape(t)}</h1><p class=m>{html.escape(d)}</p>{BODIES[n]}")
 for k in c.COURSES:
     rows = "".join(f"<tr><td><b>{code}</b></td><td><b>{html.escape(a)}</b><br>{html.escape(b)}</td></tr>" for code, a, b in k["outcomes"])
     pdf(f"2-university/{k['code'].replace(' ', '-')}-course-outline.pdf", f"<p class=k>Course outline · {k['credits']} credits · {k['level']} level</p><h1>{k['code']} {html.escape(k['title'])}</h1><p>{html.escape(k['description'])}</p><p><b>Recommended first:</b> {k['recommended']}</p><h2>Learning outcomes</h2><table>{rows}</table><h2>Topics</h2><p>{', '.join(k['topics'])}.</p><h2>How the course is graded</h2><ul>{''.join(f'<li>{a}</li>' for a in k['assessments'])}</ul><p class=m>Paraphrased from TRU's public course page, {k['source_url']}, read on 24 November 2026. Check the live page before relying on it.</p>")
 plan = "".join(f"<tr><td><b>{a}</b></td><td>{html.escape(b)}</td><td>{'Upper' if l == 'upper' else 'Lower'}</td><td>{s.replace('_', ' ')}</td><td>{html.escape(n)}</td></tr>" for a, b, l, _, s, n in c.PLAN)
 pdf("2-university/Program-Plan-BCS.pdf", f"<p class=k>Program Plan · sample</p><h1>Bachelor of Computing Science</h1><p>{c.STUDENT['name']} · {c.STUDENT['t_id']} · 120 credits, at least 45 upper level, at least 15 at TRU.</p><table><tr><th>Course</th><th>Title</th><th>Level</th><th>Status</th><th>Note</th></tr>{plan}</table><p class=m>A simplified sample based on TRU's public program page, {c.PROGRAM_URL}. Electives are not listed.</p>")
 with ThreadPoolExecutor(4) as ex: done = list(ex.map(render, jobs))
+for name, numbers in EVIDENCE_FILES.items():
+    w = PdfWriter()
+    for n in numbers: w.append(os.path.join(OUT, "_pieces", f"{int(n):02d}.pdf"))
+    w.add_metadata({"/Title": f"Evidence {numbers[0]} to {numbers[-1]}, {c.STUDENT['name']} (synthetic sample)"})
+    with open(os.path.join(OUT, name), "wb") as f: w.write(f)
+shutil.rmtree(os.path.join(OUT, "_pieces"))
 open(os.path.join(HERE, "README.md"), "w").write(f"""# Case study: Alex Morgan (synthetic)
 
 Alex taught themself web design, has five years at a fictional Toronto startup, and asks for credit for **COMP 2681** and **COMP 3541** in TRU's Bachelor of Computing Science. Everything about Alex is made up; the two courses are real and paraphrased from TRU's public pages.
 
-- `files/1-student/`: what the student uploads (Word and PDF), with 18 pieces of evidence.
+- `files/1-student/`: what the student uploads, one file per portfolio part (all PDF except the Word resume): cover letter, resume, two Demonstration of Learning files (one per course), 17 pieces of evidence in two PDFs, and a reference letter.
 - `files/2-university/`: the two course outlines and a sample Program Plan.
 - `content.py` is the source; `python3 build_documents.py` rebuilds the files.
 

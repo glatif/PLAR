@@ -14,7 +14,7 @@ import type { RoleSlug } from "@/lib/roles";
 import type { FeatureKey } from "@/lib/ai/types";
 import { criterionLabel, names } from "@/lib/flow/guard";
 import { scaleRange, type FullCase } from "@/lib/flow/case";
-import { answered, creditText, kindInfo, kindOrder, recommendationLabel, requestText, roomInPlan, roundLabel, words } from "@/lib/flow/kinds";
+import { answered, creditText, displayOrder, kindLabel, recommendationLabel, requestText, roomInPlan, roundLabel, words } from "@/lib/flow/kinds";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime, initials, plural, timeAgo } from "@/lib/format";
 
@@ -280,7 +280,7 @@ export function ReadinessTab({ c, role, ai }: Ctx) {
 
 /** The whole portfolio: a list on the left, the chosen part on the right. */
 export function PortfolioTab({ c, base, docId, tab = "portfolio", aside }: { c: FullCase; base: string; docId?: string; tab?: string; aside?: (docId: string) => React.ReactNode }) {
-  const docs = kindOrder.flatMap((k) => c.documents.filter((d) => d.kind === k).sort((a, b) => k === "demonstration" ? c.criteria.findIndex((x) => x.id === a.criterion_id) - c.criteria.findIndex((x) => x.id === b.criterion_id) : Number(a.evidence_no ?? 0) - Number(b.evidence_no ?? 0)));
+  const docs = displayOrder.flatMap((k) => c.documents.filter((d) => d.kind === k).sort((a, b) => k === "demonstration" ? c.criteria.findIndex((x) => x.id === a.criterion_id) - c.criteria.findIndex((x) => x.id === b.criterion_id) : Number(a.evidence_no ?? 0) - Number(b.evidence_no ?? 0)));
   if (!docs.length) return <Panel><Empty title="Nothing added yet">The portfolio appears here as the student builds it.</Empty></Panel>;
   const d = docs.find((x) => x.id === docId) ?? docs[0];
   const k = c.criteria.find((x) => x.id === d.criterion_id);
@@ -288,9 +288,9 @@ export function PortfolioTab({ c, base, docId, tab = "portfolio", aside }: { c: 
   return (
     <div className="grid gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
       <nav aria-label="Parts of the portfolio" className="card max-h-64 self-start overflow-y-auto p-2 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-7rem)]">
-        {kindOrder.map((kind) => {
+        {displayOrder.map((kind) => {
           const list = docs.filter((x) => x.kind === kind);
-          return list.length ? <div key={kind} className="mb-2"><p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-label-2">{kindInfo[kind].label}</p>{list.map((x) => { const n = c.comments.filter((m) => m.document_id === x.id && m.state !== "dismissed").length; return <Link key={x.id} scroll={false} href={`${base}?tab=${tab}&doc=${x.id}`} aria-current={x.id === d.id ? "page" : undefined} className={cn("flex items-center gap-2 rounded-sm px-3 py-1.5 text-[13.5px] leading-[18px]", x.id === d.id ? "bg-accent-soft font-medium text-accent-ink" : "hover:bg-fill-1")}><span className="line-clamp-2 flex-1">{x.evidence_no ? `${x.evidence_no}. ` : ""}{x.title}</span>{n ? <span className="rounded-full bg-fill-2 px-1.5 text-[11px] tabular-nums">{n}</span> : null}</Link>; })}</div> : null;
+          return list.length ? <div key={kind} className="mb-2"><p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-label-2">{kindLabel(kind)}</p>{list.map((x) => { const n = c.comments.filter((m) => m.document_id === x.id && m.state !== "dismissed").length; return <Link key={x.id} scroll={false} href={`${base}?tab=${tab}&doc=${x.id}`} aria-current={x.id === d.id ? "page" : undefined} className={cn("flex items-center gap-2 rounded-sm px-3 py-1.5 text-[13.5px] leading-[18px]", x.id === d.id ? "bg-accent-soft font-medium text-accent-ink" : "hover:bg-fill-1")}><span className="line-clamp-2 flex-1">{x.evidence_no ? `${x.evidence_no}. ` : ""}{x.title}</span>{n ? <span className="rounded-full bg-fill-2 px-1.5 text-[11px] tabular-nums">{n}</span> : null}</Link>; })}</div> : null;
         })}
       </nav>
       <div className="min-w-0 space-y-5">

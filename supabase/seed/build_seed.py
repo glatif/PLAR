@@ -72,9 +72,9 @@ START = dict(intake=(1, 6), readiness=(6, 16), onboarding=(14, 24), portfolio=(2
 ADV = ["advisor", "advisor2", "adv3", "adv4"]; PAIRS = [("jordan", "kai"), ("kai", "jordan"), ("as3", "as6"), ("as4", "as5"), ("as6", "jordan"), ("kai", "as8"), ("as7", "as3"), ("as8", "as5")]
 rows = {t: [] for t in "cases case_courses plan_courses questionnaire_responses documents feedback_rounds feedback_comments checklist_items messages extensions case_decisions case_assessors rating_sheets ratings interview_questions interview_notes interviews final_ratings case_awards reports concerns ai_runs case_events tasks".split()}
 names = list(zip(T.FIRST, T.LAST)); R.shuffle(names)
-CHECK = [("cover", "Cover letter: addressed, dated, states the credit request and the student number"), ("resume", "Resume: dated and in order, gaps explained, formal education split into applied and not applied"), ("complete", "Every competency or learning outcome is answered"),
-         ("learning", "Writing shows learning, not only experience"), ("evidence_count", "Evidence: 16 to 24 pieces (30 at most), or enough to support each outcome"), ("evidence_why", "Every piece of evidence says what it is and why it is included"),
-         ("reference", "At least one reference letter, verified by the advisor"), ("double", "Nothing already counted for credit is used again"), ("format", "Pages, names and links are in order")]
+CHECK = [("cover", "Cover letter: addressed, dated, states the credit request and the student number"), ("resume", "Resume: dated and in order, gaps explained, formal education split into applied and not applied"), ("complete", "Demonstration of Learning covers every learning outcome (or competency)"),
+         ("learning", "Writing shows learning, not only experience"), ("evidence_count", "Evidence supports each outcome (usually 16 to 24 pieces, 30 at most, in up to 10 PDFs)"), ("evidence_why", "Every piece of evidence says what it is, the student's part, and why it is included"),
+         ("reference", "At least one reference letter, verified by the advisor"), ("double", "Nothing already counted for credit is used again"), ("format", "Files are PDFs, clearly named, with pages in order")]
 questions, qpos = [], 0
 for code, _, _, _, lo, up in T.COMPETENCIES:
     for lv, qs in (("lower", lo), ("upper", up)):
@@ -106,31 +106,38 @@ def documents(c, upto):
     if upto < 2: return
     ask = " and ".join(x for x in [f"{c['lower']} lower-level" if c["lower"] else "", f"{c['upper']} upper-level" if c["upper"] else ""] if x)
     add("cover_letter", "Cover letter", f"Dear Assessors and PLAR Director,\n\nI am {n} ({c['t_id']}). I am asking for {ask} credits in my {PROGRAMS[c['program']]}. I have worked as {job} at {place} for six years, and this portfolio shows what I learned there and how I use it now.\n\nThank you for your time.\n\n{n}")
-    if c["pathway"] == "competency":
-        add("contents", "Table of contents", "1. Cover letter\n2. Resume\n3. Identification of learning\n4. Demonstration of learning\n5. Evidence list\n6. Evidence")
-        add("learning", "Identification of learning", f"## Running {thing}\nLearned at {place}, {yr - 5} to present: planning, timing and checking.\n\n## Working with {ppl}\nLearned through daily work and two workshops: listening, explaining and agreeing.\n\n## Learning from mistakes\nLearned through reviews and volunteering: noticing patterns and changing a routine.")
     crits = COMP if c["pathway"] == "competency" else OUTC
     have = crits if upto >= 4 else crits[: 2 if upto == 2 else 5]
+    # Demonstration of Learning (since 2026-12-08): one file, a heading for each outcome or competency.
+    sections = []
     for k in have:
         if k["kind"] == "competency": body = "\n\n".join(x.format(job=job, place=place, people=ppl, thing=thing).replace(". " + ppl, ". " + ppl) for x in T.PASSAGES[k["code"]])
         else: body = "\n\n".join(cs.RESPONSES[k["code"]].replace("Mapleframe Labs", place).replace("Mapleframe", place).replace("Riverdale Sample Food Bank", "Eastgate Sample Library").split("\n\n")[:2])
-        body = body[0].upper() + body[1:]
-        add("demonstration", k["title"], body, crit=k["code"])
+        sections.append((k, body[0].upper() + body[1:]))
+    c["sections"] = [(CRIT[k["code"]]["id"], b) for k, b in sections]
+    add("demonstration", "Demonstration of Learning", "\n\n".join(f"## {k['code'] + ' ' if k['kind'] == 'outcome' else ''}{k['title']}\n\n{b}" for k, b in sections), no="1")
+    # Evidence: numbered pieces with a note each, in files of up to nine pieces.
     total = 18 if upto >= 4 else 6
-    ev_list = []
+    pieces = []
     for j in range(total):
-        k = crits[j % len(crits)]; title = T.EVIDENCE[j % len(T.EVIDENCE)]; no = f"{k['position']}.{j // len(crits) + 1}" if c["pathway"] == "competency" else str(j + 1)
-        desc = f"{title}, {yr - 1 - j % 3}. Included because it shows how I use what I learned about {k['title'].lower()}."
-        add("evidence", title, "", crit=k["code"], no=no, desc=desc); ev_list.append(f"- **Evidence {no}. {title}.** {desc}")
-    add("evidence_list", "Evidence list", "\n".join(ev_list))
+        k = crits[j % len(crits)]; title = T.EVIDENCE[j % len(T.EVIDENCE)]
+        pieces.append(f"## Evidence {j + 1}. {title}\n\n{title}, {yr - 1 - j % 3}. Supports {k['title'].lower()}: it shows how I use what I learned there.")
+    for f in range(0, total, 9):
+        add("evidence", f"Evidence {f + 1} to {min(f + 9, total)}", "\n\n".join(pieces[f:f + 9]), no=str(f // 9 + 1))
+    if upto >= 4:
+        add("reference", "Letter of reference", f"To the PLAR assessors,\n\nI have managed {n} at {place} for four years. They are careful, explain their thinking to {ppl}, and changed how our team checks its work.\n\nSample Manager, {place}", no="1")
 
 def comments(c, rnd, kind, released):
     docs = [d for d in rows["documents"] if d["case_id"] == c["id"] and d["kind"] == "demonstration"]
+    secs = c.get("sections", [])
     pool = [("develop", "What did you understand afterwards that you didn't before? That sentence could open this section."), ("develop", "I'd encourage you to add where you've used this since."), ("encourage", "Including what went wrong brings the learning forward. Keep this."),
             ("missing", "Which piece of evidence supports this? Please mention it by number here."), ("develop", "What options did you set aside, and why?"), ("encourage", "The change from the first version to the second shows your thinking clearly.")]
-    for j, d in enumerate(docs[: (4 if kind == "detailed" else 2)]):
-        k, b = pool[(j + c["n"]) % len(pool)]; sentence = d["content"].split(". ")[min(1, len(d["content"].split(". ")) - 1)].strip()[:140]
-        rows["feedback_comments"].append(dict(id=uid("cm", rnd, j), round_id=rnd, case_id=c["id"], document_id=d["id"], criterion_id=d["criterion_id"], quote=sentence, body=b, kind=k, source=["advisor", "ai", "library"][j % 3], state="kept", resolved=released and j % 2 == 0, created_by=c["advisor"], created_at=ago(c["t"]["feedback"])))
+    if not docs: return
+    d = docs[0]
+    # One comment for each of the first few sections of the Demonstration of Learning.
+    for j, (crit_id, body) in enumerate(secs[: (4 if kind == "detailed" else 2)]):
+        k, b = pool[(j + c["n"]) % len(pool)]; sentence = body.split(". ")[min(1, len(body.split(". ")) - 1)].strip()[:140]
+        rows["feedback_comments"].append(dict(id=uid("cm", rnd, j), round_id=rnd, case_id=c["id"], document_id=d["id"], criterion_id=crit_id, quote=sentence, body=b, kind=k, source=["advisor", "ai", "library"][j % 3], state="kept", resolved=released and j % 2 == 0, created_by=c["advisor"], created_at=ago(c["t"]["feedback"])))
 
 def build(stage, n, opts=None):
     o = opts or {}
@@ -158,7 +165,7 @@ def build(stage, n, opts=None):
     sub = {"approved": o.get("approved", False)}
     recommended = done("readiness") or o.get("recommended") or (early and reason == "withdrawn")
     rows["cases"].append(dict(id=c["id"], reference=o.get("ref") or f"PLAR-2026-{n:03d}", student_id=sid, advisor_id=adv, program_id=Raw(f"(select id from public.programs where code = '{program}')"), credit_level=Raw(f"'{'upper' if upper else 'lower'}'::public.credit_level"),
-        pathway=pathway, stage=Raw(f"'{stage}'::public.case_stage"), started_on=day(-age), due_on=day(168 - t["portfolio"] + (126 if o.get("extended") else 0)) if at("portfolio") and not early else None, sections_total=5 if pathway == "course" else 7, t_id=c["t_id"],
+        pathway=pathway, stage=Raw(f"'{stage}'::public.case_stage"), started_on=day(-age), due_on=day(168 - t["portfolio"] + (126 if o.get("extended") else 0)) if at("portfolio") and not early else None, sections_total=5, t_id=c["t_id"],
         room_lower=room_l if done("intake") and reason != "no_room" else None, room_upper=room_u if done("intake") and reason != "no_room" else None, requested_lower=lower, requested_upper=upper,
         recommendation=(o.get("rec", "proceed") if recommended else None), recommendation_note="Your questionnaire and resume show learning you can speak to. I'd suggest starting with two parts and sending them early." if recommended else None, student_choice="decline" if reason == "withdrawn" else "proceed" if done("readiness") and not early else None,
         fee_paid_at=ago(t.get("portfolio", 0) + 2) if at("portfolio") and not early else ago(3) if o.get("fee") else None, registered_at=ago(t.get("portfolio", 0) + 1) if at("portfolio") and not early else None, statement_signed_at=ago(t.get("portfolio", 0) + 1) if at("portfolio") and not early else ago(2) if o.get("signed") else None, statement_name=sname if (at("portfolio") and not early) or o.get("signed") else None,
@@ -399,9 +406,8 @@ out.append("""set session_replication_role = origin;
 -- Progress numbers, as the trigger would keep them.
 update public.cases c set
   evidence_count = (select count(*) from public.documents d where d.case_id = c.id and d.kind = 'evidence'),
-  sections_done = least(c.sections_total, (select count(distinct d.kind) from public.documents d where d.case_id = c.id and d.kind = any (case c.pathway
-    when 'course' then array['resume','cover_letter','demonstration','evidence_list','evidence'] else array['resume','cover_letter','contents','learning','demonstration','evidence_list','evidence'] end)
-    and (length(d.content) > 0 or d.file_path is not null or d.kind = 'evidence')));
+  sections_done = least(c.sections_total, (select count(distinct d.kind) from public.documents d where d.case_id = c.id
+    and d.kind in ('cover_letter','resume','demonstration','evidence','reference') and (length(d.content) > 0 or d.file_path is not null)));
 alter table public.cases disable trigger cases_set_updated_at;
 update public.cases set updated_at = coalesce((select max(occurred_at) from public.case_events e where e.case_id = cases.id), updated_at);
 alter table public.cases enable trigger cases_set_updated_at;

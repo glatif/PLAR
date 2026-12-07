@@ -70,7 +70,7 @@ select is((select stage::text from public.cases where id = pg_temp.c()), 'portfo
 select is((select due_on from public.cases where id = pg_temp.c()), current_date + 168, 'the due date is 24 weeks away');
 select throws_ok($$ insert into public.documents (case_id, kind, title) values (pg_temp.c(), 'evidence', 'x') $$, '42501', null, 'an advisor cannot write the student''s portfolio');
 select pg_temp.be('student');
-insert into public.documents (case_id, kind, title, content) select pg_temp.c(), k, k, 'text' from unnest(array['cover_letter','contents','learning','demonstration','evidence_list','evidence']) k;
+insert into public.documents (case_id, kind, title, content) select pg_temp.c(), k, k, 'text' from unnest(array['cover_letter','demonstration','evidence','reference']) k;
 insert into public.messages (case_id, body) values (pg_temp.c(), 'Hello');
 select lives_ok($$ select public.student_request_feedback(pg_temp.c(), 'Please look') $$, 'the student sends it for feedback');
 with changed as (update public.documents set content = 'changed' where case_id = pg_temp.c() returning 1)

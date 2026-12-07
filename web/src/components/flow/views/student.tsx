@@ -1,21 +1,23 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { ArrowRight, Check, Download, Lock, Plus } from "lucide-react";
-import { Badge, type Tone } from "@/components/ui/badge";
+import { notFound, redirect } from "next/navigation";
+import { ArrowRight, Check, Lock } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
-import { CalendarFilled, CheckCircleFilled, FileFilled, FolderFilled, MessageFilled, VideoFilled } from "@/components/ui/filled-icons";
+import { CalendarFilled, CheckCircleFilled, FolderFilled, MessageFilled, VideoFilled } from "@/components/ui/filled-icons";
 import { Field, Input, Select, StepForm, Submit, Textarea } from "@/components/flow/form";
 import { UploadButton } from "@/components/flow/upload";
-import { FileView } from "@/components/flow/file-viewer";
+import { DocFrame, FileView } from "@/components/flow/file-viewer";
+import { canView } from "@/lib/flow/files";
 import { ResumeChoice } from "@/components/flow/resume-choice";
+import { SectionUploader, type SectionFile } from "@/components/flow/section-uploader";
 import { Empty, Facts, Meter, Note, PageHeader, Panel, Prose } from "@/components/flow/ui";
 import { CommentCard, ConcernForm, Messages, ResultSummary } from "@/components/flow/views/shared";
 import { loadCatalog } from "@/lib/flow/catalog";
 import { StartCase } from "@/components/flow/start-case";
-import { deleteDocument, loadSamples, saveAnswers, saveDocument } from "@/app/workspace/flow-actions";
+import { deleteDocument, loadSamples, saveAnswers } from "@/app/workspace/flow-actions";
 import type { Viewer } from "@/lib/auth";
-import { loadCase, type Doc, type FullCase } from "@/lib/flow/case";
-import { answered, creditText, kindInfo, kindsFor, recommendationLabel, requestText, requiredKinds, roundLabel, words } from "@/lib/flow/kinds";
+import { loadCase, type FullCase } from "@/lib/flow/case";
+import { answered, creditText, kindInfo, kindLabel, kindOrder, legacyInfo, recommendationLabel, requestText, roundLabel } from "@/lib/flow/kinds";
 import { createClient } from "@/lib/supabase/server";
 import { daysBetween, dueLabel, formatDate, formatDateTime, plural, todayISO } from "@/lib/format";
 
@@ -176,7 +178,7 @@ export async function PortfolioPage({ viewer }: { viewer: Viewer }) {
     );
   }
   const open = c.stage === "portfolio";
-  const required = requiredKinds(c);
+  const required = kindOrder;
   const complete = required.filter((k) => c.documents.some((d) => d.kind === k && answered(d)));
   const hadDetailed = c.rounds.some((r) => r.kind === "detailed" && r.status === "released");
   const hadSecond = c.rounds.some((r) => r.kind === "second" && r.status === "released");
@@ -185,22 +187,23 @@ export async function PortfolioPage({ viewer }: { viewer: Viewer }) {
   const ext = c.extensions[0];
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Student · My portfolio" title="My portfolio" lead={open ? "Write each part here, or upload a Word or PDF file and we'll read the text from it. Show what you learned, not only what you did." : c.stage === "feedback" ? (c.submitted_at ? "Your final portfolio is submitted. Your advisor is doing the last check." : "Your advisor is reading it, so it's locked for now.") : "Your portfolio is submitted."} />
+      <PageHeader eyebrow="Student · My portfolio" title="My portfolio" lead={open ? "Add each part as a PDF (your resume can also be Word): drag files onto a part, or click to choose them. Show what you learned, not only what you did." : c.stage === "feedback" ? (c.submitted_at ? "Your final portfolio is submitted. Your advisor is doing the last check." : "Your advisor is reading it, so it's locked for now.") : "Your portfolio is submitted."} />
 
       <Panel>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-[15px]"><strong>{complete.length} of {required.length}</strong> parts started · {plural(c.evidence_count, "piece")} of evidence</p>
+          <p className="text-[15px]"><strong>{complete.length} of {required.length}</strong> parts added</p>
           {c.due_on && open ? <Badge tone={weeks !== null && weeks <= 3 ? "warning" : "neutral"} icon={<CalendarFilled />}>{dueLabel(c.due_on)}{weeks !== null && weeks > 1 ? ` · ${weeks} weeks left` : ""}</Badge> : null}
         </div>
-        <div className="mt-3"><Meter value={complete.length} max={required.length} label="Parts started" /></div>
+        <div className="mt-3"><Meter value={complete.length} max={required.length} label="Parts added" /></div>
         {demo && open ? (
           <StepForm action={loadSamples} values={{ case: c.id, what: "portfolio" }} className="mt-4 flex flex-wrap items-center gap-3 border-t border-separator pt-4">
-            <Submit variant="secondary">Fill with the case study</Submit><span className="text-[13.5px] text-label-2">Adds every section of the sample portfolio, so you don&rsquo;t have to upload files one at a time.</span>
+            <Submit variant="secondary">Fill with the case study</Submit><span className="text-[13.5px] text-label-2">Adds the sample portfolio&rsquo;s text to every part, so you don&rsquo;t have to upload files.</span>
           </StepForm>
         ) : null}
       </Panel>
 
-      {kindsFor(c).map((kind) => <KindPanel key={kind} c={c} kind={kind} open={open} required={required.includes(kind)} />)}
+      {kindOrder.map((kind, i) => <KindPanel key={kind} c={c} kind={kind} n={i + 1} open={open} />)}
+      <OlderParts c={c} open={open} />
 
       {open ? (
         <Panel title="Send your portfolio" tone="accent">
@@ -217,7 +220,7 @@ export async function PortfolioPage({ viewer }: { viewer: Viewer }) {
             </div>
             <div>
               <p className="text-[15px] font-semibold">Submit your final portfolio</p>
-              <p className="mt-1 text-[14px] leading-[20px] text-label-2">When it&rsquo;s the portfolio you want assessed. {complete.length < required.length ? `Still to start: ${required.filter((k) => !complete.includes(k)).map((k) => kindInfo[k].label.toLowerCase()).join(", ")}.` : ""}</p>
+              <p className="mt-1 text-[14px] leading-[20px] text-label-2">When it&rsquo;s the portfolio you want assessed. {complete.length < required.length ? `Still to add: ${required.filter((k) => !complete.includes(k)).map((k) => kindInfo[k].label.toLowerCase()).join(", ")}.` : ""}</p>
               <StepForm name="submit_final" values={{ case: c.id }} className="mt-3"><Submit variant={hadDetailed && complete.length >= required.length ? "primary" : "neutral"} disabled={complete.length < required.length} confirm="Submit this as your final portfolio?">Submit final portfolio</Submit></StepForm>
             </div>
           </div>
@@ -239,93 +242,61 @@ export async function PortfolioPage({ viewer }: { viewer: Viewer }) {
   );
 }
 
-function docStatus(c: FullCase, d: Doc): [Tone, string] {
-  const openComments = c.comments.filter((x) => x.document_id === d.id && !x.resolved && x.kind !== "encourage").length;
-  if (d.locked) return ["neutral", "Locked"];
-  if (openComments) return ["warning", plural(openComments, "comment") + " to act on"];
-  return answered(d) ? ["success", "Added"] : d.kind === "evidence" && d.description ? ["info", "Described"] : ["neutral", "Empty"];
-}
-
-function KindPanel({ c, kind, open, required }: { c: FullCase; kind: string; open: boolean; required: boolean }) {
-  const docs = c.documents.filter((d) => d.kind === kind).sort((a, b) => Number(a.evidence_no ?? 0) - Number(b.evidence_no ?? 0));
+function KindPanel({ c, kind, n, open }: { c: FullCase; kind: string; n: number; open: boolean }) {
   const info = kindInfo[kind];
-  const row = (d: Doc) => {
-    const [tone, label] = docStatus(c, d);
-    return (
-      <li key={d.id}>
-        <Link href={`${base}/portfolio/${d.id}`} className="flex items-center gap-3 rounded-sm px-3 py-2.5 transition-colors hover:bg-surface-2">
-          <FileFilled className="size-5 shrink-0 text-label-3" />
-          <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{d.evidence_no ? `${d.evidence_no}. ` : ""}{d.title}</span><span className="block truncate text-[13px] text-label-2">{[d.file_name ?? (d.content ? `${words(d.content)} words` : ""), kind === "evidence" ? d.description : ""].filter(Boolean).join(" · ") || "Nothing yet"}</span></span>
-          <Badge tone={tone}>{label}</Badge>
-        </Link>
-      </li>
-    );
-  };
-  const add = (extra: Record<string, string> = {}) => `${base}/portfolio/new?${new URLSearchParams({ kind, ...extra })}`;
+  const docs = c.documents.filter((d) => d.kind === kind).sort((a, b) => Number(a.evidence_no ?? 0) - Number(b.evidence_no ?? 0) || a.created_at.localeCompare(b.created_at));
+  const files: SectionFile[] = docs.map((d) => ({
+    id: d.id, title: d.title, fileName: d.file_name, mime: d.mime, bytes: d.bytes, locked: d.locked, href: `${base}/portfolio/${d.id}`,
+    comments: c.comments.filter((x) => x.document_id === d.id && !x.resolved && x.kind !== "encourage").length,
+  }));
+  const added = docs.some(answered);
   return (
-    <Panel title={info.label} aside={required || kind === "reference" ? (docs.some(answered) ? <Badge tone="success" icon={<CheckCircleFilled />}>Started</Badge> : <Badge tone="warning">Needed</Badge>) : <Badge>Optional</Badge>}>
-      <p className="-mt-2 mb-3 text-[14px] leading-[20px] text-label-2">{kind === "evidence" && c.pathway === "competency" ? "16 to 24 pieces, 30 at most. Say what each one is and why it's included." : info.about}</p>
-      {kind === "demonstration" ? (
-        <ul className="-mx-3">
-          {c.criteria.map((k) => {
-            const d = docs.find((x) => x.criterion_id === k.id);
-            return d ? row(d) : (
-              <li key={k.id}><Link href={add({ criterion: k.id })} className="flex items-center gap-3 rounded-sm px-3 py-2.5 transition-colors hover:bg-surface-2"><Plus className="size-5 shrink-0 text-label-3" /><span className="min-w-0 flex-1 truncate text-[15px] text-label-2">{c.pathway === "course" ? `${k.code} ` : ""}{k.title}</span><Badge>Not started</Badge></Link></li>
-            );
-          })}
-          {docs.filter((d) => !c.criteria.some((k) => k.id === d.criterion_id)).map(row)}
-        </ul>
-      ) : docs.length ? <ul className="-mx-3">{docs.map(row)}</ul> : null}
-      {open && (kind === "evidence" || kind === "reference" || (kind !== "demonstration" && !docs.length)) ? (
-        <div className="mt-3 flex flex-wrap items-start gap-2">
-          <UploadButton fields={{ case: c.id, kind, title: kind === "evidence" || kind === "reference" ? "" : info.label}} label={kind === "evidence" ? "Upload evidence" : "Upload a file"} />
-          <ButtonLink href={add()} variant="plain" size="sm" className="h-10 px-4 text-[14px]">{kind === "evidence" ? "Describe a piece" : "Write it here"}</ButtonLink>
-        </div>
-      ) : null}
+    <Panel title={`${n}. ${info.label}`} aside={added ? <Badge tone="success" icon={<CheckCircleFilled />}>{info.limit > 1 ? plural(docs.length, "file") : "Added"}</Badge> : <Badge tone="warning">Needed</Badge>}>
+      {info.guide ? (
+        <div className="-mt-1 mb-5 max-w-[72ch] space-y-2.5 text-[15px] leading-[23px] text-label-2">{info.guide.map((p) => <p key={p.slice(0, 24)}>{p}</p>)}</div>
+      ) : <p className="-mt-1 mb-4 max-w-[72ch] text-[15px] leading-[23px] text-label-2">{info.about}</p>}
+      <SectionUploader caseId={c.id} kind={kind} limit={info.limit} accept={info.accept} types={info.types} files={files} editable={open} />
     </Panel>
   );
 }
 
-/** One part of the portfolio: read it, edit it, see the advisor's comments on it. */
-export async function PortfolioItem({ viewer, item, search }: { viewer: Viewer; item: string; search: Record<string, string | undefined> }) {
+/** Parts from before the portfolio changed (table of contents and so on): still readable, and the student can remove them. */
+function OlderParts({ c, open }: { c: FullCase; open: boolean }) {
+  const docs = c.documents.filter((d) => legacyInfo[d.kind]);
+  if (!docs.length) return null;
+  return (
+    <Panel title="From the earlier portfolio format">
+      <p className="-mt-1 mb-3 text-[14.5px] text-label-2">The portfolio no longer has these parts. Your advisor can still read them{open ? ", and you can delete them" : ""}.</p>
+      <SectionUploader caseId={c.id} kind="legacy" limit={0} accept="" types="" editable={open}
+        files={docs.map((d) => ({ id: d.id, title: kindLabel(d.kind), fileName: d.file_name, mime: d.mime, bytes: d.bytes, locked: d.locked, comments: 0, href: `${base}/portfolio/${d.id}` }))} />
+    </Panel>
+  );
+}
+
+/** One file of the portfolio: read it, replace or delete it, and see the advisor's comments on it. */
+export async function PortfolioItem({ viewer, item }: { viewer: Viewer; item: string; search?: Record<string, string | undefined> }) {
   const c = await myCase(viewer);
   if (!c) notFound();
-  const d = item === "new" ? null : c.documents.find((x) => x.id === item);
-  if (item !== "new" && !d) notFound();
-  const kind = d?.kind ?? search.kind ?? "";
-  if (!kindInfo[kind]) notFound();
-  const criterion = c.criteria.find((k) => k.id === (d?.criterion_id ?? search.criterion));
-  const editable = !d?.locked && (c.stage === "portfolio" || (kind === "resume" && ["readiness", "onboarding"].includes(c.stage)));
-  const comments = c.comments.filter((x) => d && x.document_id === d.id);
-  const back = kind === "resume" && ["readiness", "onboarding"].includes(c.stage) ? `${base}/readiness` : `${base}/portfolio`;
+  const d = c.documents.find((x) => x.id === item);
+  if (!d) redirect(`${base}/portfolio`);
+  const info = kindInfo[d.kind];
+  const editable = !d.locked && Boolean(info) && (c.stage === "portfolio" || (d.kind === "resume" && ["readiness", "onboarding"].includes(c.stage)));
+  const comments = c.comments.filter((x) => x.document_id === d.id);
+  const back = d.kind === "resume" && ["readiness", "onboarding"].includes(c.stage) ? `${base}/readiness` : `${base}/portfolio`;
+  const file = d.file_path ? { id: d.id, name: d.file_name, mime: d.mime } : null;
   return (
     <div className="space-y-6">
       <Link href={back} className="inline-flex min-h-9 items-center text-[14px] font-medium text-accent-text hover:underline">← {back.endsWith("readiness") ? "Getting ready" : "My portfolio"}</Link>
-      <PageHeader eyebrow={kindInfo[kind].label} title={d?.title || (criterion ? criterion.title : `New: ${kindInfo[kind].label.toLowerCase()}`)} lead={kindInfo[kind].about} />
-      {criterion && kind === "demonstration" ? (
-        <Note><strong>{c.pathway === "course" ? `${c.courses.find((k) => k.id === criterion.course_id)?.code}: learning outcome` : "What assessors look for"}</strong><br />{criterion.lower_text ? <>{c.pathway === "competency" ? "Lower level: " : ""}{criterion.lower_text}<br /></> : null}{criterion.upper_text ? <>{c.pathway === "competency" ? "Upper level: " : ""}{criterion.upper_text}</> : null}</Note>
-      ) : null}
+      <PageHeader eyebrow={kindLabel(d.kind)} title={d.file_name ?? d.title} lead={info?.about} />
       <div className={comments.length ? "grid gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]" : ""}>
-        <Panel title={editable ? "Write" : "Your text"} aside={d?.file_path ? <a href={`/api/portfolio/files/${d.id}`} className="inline-flex min-h-9 items-center gap-1.5 text-[14px] font-medium text-accent-text hover:underline"><Download className="size-4" />{d.file_name}</a> : null}>
+        <Panel title="The file" aside={file ? <FileView file={file} label="Full screen" /> : null}>
+          {file && canView(file.mime) ? <DocFrame file={file} /> : d.content ? <Prose text={d.content} marks={comments.map((x) => x.quote)} /> : <p className="text-[15px] text-label-2">{d.description || "Nothing here yet."}</p>}
           {editable ? (
-            <>
-              <StepForm key={d?.updated_at ?? "new"} action={saveDocument} values={{ case: c.id, kind, doc: d?.id, criterion: kind === "evidence" ? undefined : criterion?.id }} className="space-y-4">
-                {["evidence", "reference", "demonstration"].includes(kind) ? <Field label="Title"><Input name="title" defaultValue={d?.title ?? criterion?.title ?? ""} required /></Field> : <input type="hidden" name="title" value={d?.title ?? kindInfo[kind].label} />}
-                {kind === "evidence" ? (
-                  <>
-                    <div className="grid gap-4 sm:grid-cols-[120px_1fr]"><Field label="Number"><Input name="evidence_no" defaultValue={d?.evidence_no ?? String(c.documents.filter((x) => x.kind === "evidence").length + 1)} /></Field><Field label="Supports"><Select name="criterion" defaultValue={d?.criterion_id ?? ""}><option value="">Choose</option>{c.criteria.map((k) => <option key={k.id} value={k.id}>{c.pathway === "course" ? `${k.code} ` : ""}{k.title}</option>)}</Select></Field></div>
-                    <Field label="What it is and why it's included"><Textarea name="description" rows={3} defaultValue={d?.description ?? ""} /></Field>
-                  </>
-                ) : d?.evidence_no ? <input type="hidden" name="evidence_no" value={d.evidence_no} /> : null}
-                <Field label={kind === "evidence" ? "Text of the piece (optional)" : "Text"}><Textarea name="content" rows={kind === "evidence" ? 5 : 18} defaultValue={d?.content ?? ""} className="font-serif text-[16px] leading-[26px]" /></Field>
-                <Submit>Save</Submit>
-              </StepForm>
-              <div className="mt-5 flex flex-wrap items-start gap-2 border-t border-separator pt-5">
-                <UploadButton fields={{ case: c.id, kind, doc: d?.id, title: d?.title ?? (kind === "evidence" ? "" : (criterion?.title ?? kindInfo[kind].label)), criterion: criterion?.id, evidence_no: d?.evidence_no }} label={d?.file_path ? "Replace the file" : "Upload a file instead"} variant="neutral" />
-                {d ? <StepForm action={deleteDocument} values={{ doc: d.id }} className="ml-auto"><Submit variant="plain" confirm="Remove this section?">Remove</Submit></StepForm> : null}
-              </div>
-            </>
-          ) : d?.content ? <Prose text={d.content} marks={comments.map((x) => x.quote)} /> : <p className="text-[15px] text-label-2">{d?.description || "No text."}</p>}
+            <div className="mt-5 flex flex-wrap items-start gap-2 border-t border-separator pt-5">
+              <UploadButton fields={{ case: c.id, kind: d.kind, doc: d.id, title: d.title }} accept={info!.accept} label={d.file_path ? "Replace the file" : "Upload a file"} variant="neutral" />
+              <StepForm action={deleteDocument} values={{ doc: d.id }} className="ml-auto"><Submit variant="plain" className="text-danger">Delete</Submit></StepForm>
+            </div>
+          ) : null}
         </Panel>
         {comments.length ? <section aria-label="Comments" className="space-y-3"><h2 className="text-[16px] font-semibold">Your advisor&rsquo;s comments</h2>{comments.map((x) => <CommentCard key={x.id} c={c} comment={x} mode="student" />)}</section> : null}
       </div>

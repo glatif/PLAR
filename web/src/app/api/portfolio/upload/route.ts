@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { ACCEPTED, extractText, MAX_BYTES, sniff } from "@/lib/flow/extract";
 import { createClient } from "@/lib/supabase/server";
+import { kindInfo } from "@/lib/flow/kinds";
 
 /**
  * A student adds a file to their portfolio. multipart/form-data: file, case, kind, title, and optionally doc (to
@@ -15,15 +16,18 @@ export async function POST(request: NextRequest) {
   if (file.size > MAX_BYTES) return Response.json({ error: "Files can be up to 20 MB." }, { status: 400 });
   const data = Buffer.from(await file.arrayBuffer());
   const mime = sniff(data, file.type);
-  if (!mime || !ACCEPTED[mime]) return Response.json({ error: "Use a Word (.docx), PDF, text, PNG or JPEG file." }, { status: 400 });
-  if (form.get("kind") === "resume" && !["pdf", "docx"].includes(ACCEPTED[mime])) return Response.json({ error: "Resumes must be a Word (.docx) or PDF file." }, { status: 400 });
+  const kind = text("kind");
+  const info = kindInfo[kind];
+  if (!info) return Response.json({ error: "That part is no longer in the portfolio." }, { status: 400 });
+  // PDF only, except the resume (Word or PDF).
+  const ext = mime ? ACCEPTED[mime] : undefined;
+  if (kind === "resume" ? ext !== "pdf" && ext !== "docx" : ext !== "pdf") return Response.json({ error: kind === "resume" ? "Resumes must be a Word (.docx) or PDF file." : "Use a PDF file." }, { status: 400 });
 
   const db = await createClient();
   const { data: { user } } = await db.auth.getUser();
   if (!user) return Response.json({ error: "Sign in again." }, { status: 401 });
 
-  const content = await extractText(data, mime);
-  const kind = text("kind");
+  const content = await extractText(data, mime!);
   // Evidence named "07 Project brief.pdf" keeps its number; otherwise it takes the next one.
   const name = file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").trim();
   const numbered = kind === "evidence" ? name.match(/^0*(\d{1,2})[ .]+(.+)$/) : null;
@@ -33,8 +37,8 @@ export async function POST(request: NextRequest) {
     number = String((count ?? 0) + 1);
   }
   const fields = {
-    title: text("title") || numbered?.[2] || name,
-    file_name: file.name.slice(0, 160), mime, bytes: data.length,
+    title: info.limit === 1 ? info.label : text("title") || numbered?.[2] || name,
+    file_name: file.name.slice(0, 160), mime: mime!, bytes: data.length,
     criterion_id: text("criterion") || null, evidence_no: number || null, description: text("description"),
     ...(content || kind !== "evidence" ? { content } : {}),
   };
@@ -42,12 +46,12 @@ export async function POST(request: NextRequest) {
   let created = false;
   if (!id) {
     const { data: row, error } = await db.from("documents").insert({ ...fields, case_id: text("case"), kind }).select("id").single();
-    if (error) return Response.json({ error: "Your portfolio isn't open for changes right now." }, { status: 403 });
+    if (error) return Response.json({ error: error.code === "22023" ? error.message : "Your portfolio isn't open for changes right now." }, { status: 403 });
     id = row.id;
     created = true;
   }
-  const path = `${text("case")}/${id}/${crypto.randomUUID()}.${ACCEPTED[mime]}`;
-  const { error: stored } = await db.storage.from("portfolio").upload(path, data, { contentType: mime });
+  const path = `${text("case")}/${id}/${crypto.randomUUID()}.${ext}`;
+  const { error: stored } = await db.storage.from("portfolio").upload(path, data, { contentType: mime! });
   if (stored) {
     if (created) await db.from("documents").delete().eq("id", id);
     return Response.json({ error: "The file couldn't be stored. Try again." }, { status: 403 });
@@ -56,7 +60,7 @@ export async function POST(request: NextRequest) {
   const { data: saved, error } = await db.from("documents").update({ ...(created ? {} : fields), file_path: path }).eq("id", id).select("id");
   if (error || !saved?.length) {
     await db.storage.from("portfolio").remove([path]);
-    return Response.json({ error: "This section is locked while your advisor reads it." }, { status: 403 });
+    return Response.json({ error: error?.code === "22023" ? error.message : "This part is locked while your advisor reads it." }, { status: 403 });
   }
   if (before?.file_path) await db.storage.from("portfolio").remove([before.file_path]);
   return Response.json({ id, words: content ? content.split(/\s+/).length : 0 }, { status: 201 });

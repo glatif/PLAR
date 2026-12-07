@@ -61,17 +61,21 @@ const courseText = (c: FullCase) =>
 const criteriaText = (c: FullCase) => c.criteria.map((k) => `${k.code} ${k.title}. ${k.lower_text ? `Lower: ${k.lower_text}` : ""}${k.upper_text ? ` Upper: ${k.upper_text}` : ""}`).join("\n");
 const doc = (c: FullCase, kind: string) => c.documents.filter((d) => d.kind === kind).map((d) => `${d.title}\n${d.content || `(uploaded file ${d.file_name ?? ""}; no text could be read)`}`).join("\n\n");
 const code = (c: FullCase, id: string | null) => c.criteria.find((k) => k.id === id)?.code ?? "";
+const files = (c: FullCase, kind: string, per: number) =>
+  c.documents.filter((d) => d.kind === kind).map((d, i) => `[${kind === "evidence" ? "Evidence file" : "File"} ${i + 1}: ${d.file_name ?? d.title}${code(c, d.criterion_id) ? `, ${code(c, d.criterion_id)}` : ""}]${d.description ? ` ${d.description}` : ""}\n${d.content ? d.content.slice(0, per) : "(no text could be read from this file)"}`).join("\n\n");
+// The portfolio's parts (since 2026-12-08): cover letter, resume, Demonstration of Learning, evidence and reference
+// letters. Older cases may also have a table of contents, an identification of learning or an evidence list.
 const portfolio = (c: FullCase) =>
   [
     `COVER LETTER\n${doc(c, "cover_letter") || "(none)"}`,
     `RESUME\n${doc(c, "resume") || "(none)"}`,
-    doc(c, "learning") && `IDENTIFICATION OF LEARNING\n${doc(c, "learning")}`,
-    `DEMONSTRATION OF LEARNING\n${c.documents.filter((d) => d.kind === "demonstration").map((d) => `[${code(c, d.criterion_id) || "general"}] ${d.title}\n${d.content || "(uploaded file; no text)"}`).join("\n\n") || "(none)"}`,
-    `EVIDENCE LIST\n${doc(c, "evidence_list") || "(none)"}`,
-    `EVIDENCE\n${c.documents.filter((d) => d.kind === "evidence").map((d) => `${d.evidence_no ?? "?"}. ${d.title} [${code(c, d.criterion_id) || "no criterion"}] ${d.description || "(no caption)"}${d.content ? `\n   Text: ${d.content.slice(0, 900)}` : ""}`).join("\n") || "(none)"}`,
+    doc(c, "learning") && `IDENTIFICATION OF LEARNING (earlier format)\n${doc(c, "learning")}`,
+    `DEMONSTRATION OF LEARNING (headings name the outcomes)\n${files(c, "demonstration", 60_000) || "(none)"}`,
+    doc(c, "evidence_list") && `EVIDENCE LIST (earlier format)\n${doc(c, "evidence_list")}`,
+    `EVIDENCE (each file may hold several numbered pieces)\n${files(c, "evidence", 20_000) || "(none)"}`,
     // A letter names people we can't mask reliably, so only the fact that it's there is sent.
     `REFERENCE LETTERS\n${c.documents.filter((d) => d.kind === "reference").map((d) => `One on file${d.description ? `: ${d.description}` : ""}. Its text is not included here.`).join("\n") || "(none)"}`,
-  ].filter(Boolean).join("\n\n").slice(0, 140_000);
+  ].filter(Boolean).join("\n\n").slice(0, 160_000);
 const ratingsText = (c: FullCase, who?: string) =>
   c.criteria.map((k) => `${k.code} ${k.title}: ${c.ratings.filter((r) => r.criterion_id === k.id && (!who || r.assessor_id === who)).map((r) => `lower ${r.value_lower ?? "-"} upper ${r.value_upper ?? "-"}${r.note ? ` (${r.note})` : ""}`).join(" | ") || "not rated"}`).join("\n");
 const finalsText = (c: FullCase) => c.criteria.map((k) => { const f = c.finals.find((x) => x.criterion_id === k.id); return `${k.code} ${k.title}: lower ${f?.value_lower ?? "-"} upper ${f?.value_upper ?? "-"}${f?.reason ? ` (${f.reason})` : ""}`; }).join("\n");
@@ -113,7 +117,7 @@ gaps: include unexplained periods in the resume and any requested outcome the re
     task: `Suggest first-pass comments for the advisor to consider. The advisor guides and never grades.
 For a detailed round give 10 to 16 comments across the portfolio; for a second round give 5 to 8 on what is still unresolved; for a final check give only what must change.
 At most 3 comments may be "encourage"; spend the rest on what to develop or add, across different outcomes and the resume. Begin comments in different ways.
-comments: criterion_code is the code in square brackets the passage belongs to, or "" for the cover letter, resume or lists. quote is an exact phrase from that passage, or "" if something is missing. body is 1 or 2 sentences in the advisor's voice: encouraging, impartial, about what the student could do more of. For example "You could say more about" or "What did you understand afterwards?", never "this is strong" or "I like this". At most one question per comment. kind: encourage (keep doing this), develop (say more about the learning), missing (something required isn't there).
+comments: criterion_code is the code of the outcome or competency the passage is about (the documents name them in headings), or "" for the cover letter, resume or evidence notes. quote is an exact phrase from that passage, or "" if something is missing. body is 1 or 2 sentences in the advisor's voice: encouraging, impartial, about what the student could do more of. For example "You could say more about" or "What did you understand afterwards?", never "this is strong" or "I like this". At most one question per comment. kind: encourage (keep doing this), develop (say more about the learning), missing (something required isn't there).
 missing: required things not found. Check the resume's dates entry by entry for months no entry covers. Include: an outcome with a very short or experience-only answer, an outcome with no evidence, evidence with no reason for being included, resume gaps, the student number in the cover letter. summary_draft: 4 to 6 sentences to the student.`,
     input: (c) => {
       const open = c.rounds.find((r) => r.status === "requested");

@@ -70,7 +70,7 @@ async function ai(p: Page, label: string) {
   return { panel, text };
 }
 const autosaved = (p: Page) => p.waitForTimeout(2200);
-const upload = async (p: Page, scope: ReturnType<Page["locator"]>, files: string | string[]) => { await scope.locator("input[type=file]").first().setInputFiles(files); await p.getByText(/Uploaded\.|files uploaded/).first().waitFor({ timeout: 60_000 }); await p.waitForLoadState("networkidle", { timeout: 2500 }).catch(() => {}); };
+const upload = async (p: Page, scope: ReturnType<Page["locator"]>, files: string | string[]) => { await scope.locator("input[type=file]").first().setInputFiles(files); await scope.getByText(/Uploaded\.|Replaced\.|files uploaded/).first().waitFor({ timeout: 60_000 }); await p.waitForLoadState("networkidle", { timeout: 2500 }).catch(() => {}); };
 const section = (p: Page, title: string) => p.locator("main section").filter({ has: p.getByRole("heading", { name: title, exact: true }) });
 
 const student = await as(browser, "student");
@@ -114,7 +114,7 @@ if (from <= 2) {
 part("2. Questionnaire and resume (student)");
 await open(student, "/workspace/student/readiness");
 await upload(student, section(student, "Resume"), `${FILES}/Resume.docx`);
-ok("the Word resume was read", await student.getByText("Open your resume").waitFor().then(() => true, () => false));
+ok("the Word resume was read", await student.getByRole("button", { name: "View your resume" }).waitFor().then(() => true, () => false));
 await press(student, "Fill with the case study", /48 of 48 answered/);
 await shot(student, "student-readiness");
 await film(student, "student-readiness-top");
@@ -150,18 +150,16 @@ await press(advisor, "Save", "Build the portfolio");
 if (from <= 5) {
 part("5. Portfolio (student)");
 await open(student, "/workspace/student/portfolio");
-await upload(student, section(student, "Cover letter"), `${FILES}/Cover-letter.docx`);
-await upload(student, section(student, "Evidence"), [`${FILES}/evidence/01-Design-check-used-before-every-build.pdf`]);
-await press(student, "Fill with the case study", /sample sections added/);
-ok("every part is started", /5 of 5 parts started/.test(await body(student)), (await body(student)).match(/\d of 5 parts started · \d+ pieces/)?.[0]);
+// The portfolio's parts (since 2026-12-08), uploaded the way a student would: PDFs, two files in some parts.
+await upload(student, section(student, "1. Cover letter"), `${FILES}/Cover-letter.pdf`);
+await upload(student, section(student, "3. Demonstration of Learning"), [`${FILES}/Demonstration-of-Learning-COMP-2681.pdf`, `${FILES}/Demonstration-of-Learning-COMP-3541.pdf`]);
+await upload(student, section(student, "4. Evidence"), [`${FILES}/Evidence-1-to-9.pdf`, `${FILES}/Evidence-10-to-18.pdf`]);
+await upload(student, section(student, "5. Reference letters"), `${FILES}/Reference-letter-Mapleframe-Labs.pdf`);
+ok("every part is added", /5 of 5 parts added/.test(await body(student)), (await body(student)).match(/\d of 5 parts added/)?.[0]);
 await shot(student, "student-portfolio");
 await film(student, "student-portfolio-top");
-await film(student, "student-portfolio-outcomes", "Demonstration of Learning");
-await film(student, "student-portfolio-evidence", student.locator("main h2", { hasText: /^Evidence$/ }));
-await student.getByRole("link", { name: /Understand the main areas/ }).first().click().catch(() => {}); await ready(student);
-await film(student, "student-outcome-editor");
-await open(student, "/workspace/student/portfolio");
-await student.getByRole("link", { name: /3541-2|administration|tools/i }).first().click().catch(() => {}); await ready(student);
+await film(student, "student-portfolio-outcomes", "3. Demonstration of Learning");
+await film(student, "student-portfolio-evidence", "4. Evidence");
 await open(student, "/workspace/student/portfolio");
 await press(student, "Send for feedback", "Your advisor is reading it");
 ok("locked while the advisor reads it", /Locked/.test(await body(student)));

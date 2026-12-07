@@ -8,7 +8,7 @@ A complete manual test: Alex Morgan's case from the first request to credit on t
 - **Password for every account:** `demo1234`. On `/sign-in`, click a name under **Demo accounts**, or use **Sign in with Microsoft** and pick one.
 - **Several roles at once:** a browser shares one sign-in across its windows, and incognito windows share one between them. Use a normal window, an incognito window and a second browser (Safari, Firefox), or sign out and back in. The role you're signed in as is shown at the top right.
 - **AI is real:** each AI button costs about 1 to 5 US cents and takes 10 to 40 seconds. About $9 is left this month.
-- **Files to upload:** sign in as Robin Admin and open **Testing**: every case-study file downloads from there, one by one or as one zip (the resume, cover letter, responses, 18 pieces of evidence, and the university's course outlines and Program Plan). They're also in `case-study/files/`.
+- **Files to upload:** sign in as Robin Admin and open **Testing**: every case-study file downloads from there, one by one or as one zip (one file for each portfolio part: cover letter, resume, two Demonstration of Learning files, two evidence files and a reference letter; plus the university's course outlines, Program Plan and Degree Works audit). They're also in `case-study/files/`.
 - **Start Alex again:** Admin → **Testing** → **Start again from the beginning**. It puts Alex's case back as it starts, at any stage, files included. **Save snapshot** first if you want to come back to where you are.
 - **Undo everything:** `server/plar-api.sh seed` from the project folder (about 30 seconds). It resets all demo data. People an admin added, and snapshots an admin saved, stay.
 
@@ -64,10 +64,10 @@ Tick each line as you go. "Check" lines are what should happen; if one doesn't, 
    - Check: the stage moves to **Portfolio**, and Alex now has a due date 24 weeks away.
 
 ### 5. Portfolio · Alex
-1. **My portfolio.** Check: every part is listed, with "Needed" or "Optional" and the 13 outcomes under Demonstration of Learning.
-2. Upload by hand: **Cover letter** → `Cover-letter.docx`; **Evidence** → one or two PDFs from `evidence/`. Check: each gets its number from the file name.
-3. Open an outcome and write a few sentences → **Save**. Check: the outcome's wording from the course is shown above the text box.
-4. **Fill with the case study** to add the rest. Check: "5 of 5 parts started".
+1. **My portfolio.** Check: five parts, in order (cover letter, resume, Demonstration of Learning, evidence, reference letters), each with a few lines on what to include, and the resume already there.
+2. Drag each file onto its part (or click the part to choose): **Cover letter** → `Cover-letter.pdf`; **Demonstration of Learning** → both `Demonstration-of-Learning-…pdf` files at once; **Evidence** → `Evidence-1-to-9.pdf` and `Evidence-10-to-18.pdf`; **Reference letters** → `Reference-letter-Mapleframe-Labs.pdf`. Check: "5 of 5 parts added".
+3. Try a Word file on any part but the resume. Check: it's refused ("isn't a PDF file").
+4. On one file, press **View** (it opens in the page), then **Replace** with the same file, then the bin icon to delete it, and drop it back. Check: one click each, no extra pages.
 5. Optional: **Need more time?** Ask for 4 weeks with a reason. Sam sees **Extension request** on the case Overview and can approve it; the due date moves.
 6. **Send for feedback** (write a note to the advisor if you like). Check: every part shows **Locked**.
 
