@@ -20,7 +20,7 @@ insert into storage.objects (bucket_id, name, owner) values ('interview-lab', '7
 set local role authenticated;
 select pg_temp.be('admin');
 select is((select count(*)::int from public.interview_lab_sessions where id = '77777777-7777-4777-8777-0000000000aa'), 1, 'an admin reads interview records');
-select is((select count(*)::int from storage.objects where bucket_id = 'interview-lab'), 1, 'and the recordings');
+select is((select count(*)::int from storage.objects where bucket_id = 'interview-lab' and name = '77777777-7777-4777-8777-0000000000aa/recording.webm'), 1, 'and the recordings');
 select lives_ok($$ insert into public.interview_lab_sessions (resume_label) values ('Mine') $$, 'an admin saves an interview');
 select throws_ok($$ insert into public.interview_lab_sessions (resume_label, created_by) values ('Theirs', (select id from who where key = 'manager')) $$, '42501', null, 'only as themselves');
 

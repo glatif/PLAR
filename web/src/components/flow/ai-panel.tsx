@@ -55,7 +55,8 @@ function Result({ feature, output, names }: { feature: FeatureKey; output: unkno
     case "credit_room": {
       const o = output as Outputs["credit_room"];
       return (<>
-        <div className="flex flex-wrap items-center gap-2"><Verdict tone={o.verdict === "room" ? "success" : o.verdict === "no_room" ? "danger" : "warning"}>{o.verdict === "room" ? "Room found" : o.verdict === "no_room" ? "No room found" : "Unclear"}</Verdict></div>
+        <div className="flex flex-wrap items-center gap-2"><Verdict tone={o.verdict === "room" ? "success" : o.verdict === "no_room" ? "danger" : "warning"}>{o.verdict === "room" ? "Room found" : o.verdict === "no_room" ? "No room found" : "Unclear"}</Verdict>{typeof o.room_lower === "number" ? <span className="text-[14px] text-label-2">Open for this request: <strong className="text-label">{o.room_lower} lower-level, {o.room_upper ?? 0} upper-level</strong> credits</span> : null}</div>
+        {o.room_basis ? <p className="text-[13.5px] leading-[19px] text-label-2">How it counted: {o.room_basis}</p> : null}
         <Summary>{o.summary}</Summary>
         {o.courses.length ? <div><Heading>Course by course</Heading><ul className="space-y-2">{o.courses.map((k) => <li key={k.code} className="flex flex-col gap-1 text-[14.5px] leading-[21px] sm:flex-row sm:gap-3"><span className="flex shrink-0 items-start gap-2"><strong>{k.code}</strong><Badge tone={k.fit === "fits" ? "success" : k.fit === "check" ? "warning" : "danger"}>{{ fits: "Fits", check: "Check", already_counted: "Already counted", conflict: "Conflict" }[k.fit]}</Badge></span><span>{k.reason}</span></li>)}</ul></div> : null}
         <Flags title="Missing" items={o.missing} /><Bullets title="Watch for" items={o.concerns} /><Bullets title="Worth asking" items={o.questions} />

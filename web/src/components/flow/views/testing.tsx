@@ -2,7 +2,8 @@ import { Download, FileText } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Field, Input, StepForm, Submit } from "@/components/flow/form";
 import { Empty, Facts, Note, PageHeader, Panel, StageBadge } from "@/components/flow/ui";
-import { deleteSnapshot, eraseCase, restoreSnapshot, snapshotCase } from "@/app/workspace/testing-actions";
+import { deleteSnapshot, deleteStudent, eraseCase, restoreSnapshot, snapshotCase } from "@/app/workspace/testing-actions";
+import { AccountBadge } from "@/components/flow/account-status";
 import { testFiles, testZip } from "@/content/test-files";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, formatDateTime, stageMeta, todayISO } from "@/lib/format";
@@ -13,12 +14,12 @@ const title = (path: string) => path.split("/").at(-1)!.replace(/\.(pdf|docx)$/,
 const groups = [
   { title: "Portfolio documents", hint: "Upload these as Alex: resume, cover letter, the two course responses and the rest.", test: (p: string) => p.startsWith("1-student/") && !p.startsWith("1-student/evidence/") },
   { title: "Evidence", hint: "Eighteen pieces, numbered as the responses refer to them.", test: (p: string) => p.startsWith("1-student/evidence/") },
-  { title: "University documents", hint: "The two course outlines and the Program Plan the advisor checks credit room against.", test: (p: string) => p.startsWith("2-university/") },
+  { title: "University documents", hint: "The two course outlines, the Program Plan, and a Degree Works audit for the advisor to upload at the credit-room check.", test: (p: string) => p.startsWith("2-university/") },
 ];
 
 export async function AdminTesting() {
   const db = await createClient();
-  const [{ data: cases, error }, { data: snaps }] = await Promise.all([db.rpc("admin_test_cases"), db.rpc("admin_snapshots")]);
+  const [{ data: cases, error }, { data: snaps }, { data: students }] = await Promise.all([db.rpc("admin_test_cases"), db.rpc("admin_snapshots"), db.rpc("admin_test_students")]);
   const all = cases ?? [];
   const alex = all.find((c) => c.email === ALEX);
   const others = all.filter((c) => c.email !== ALEX);
@@ -112,6 +113,29 @@ export async function AdminTesting() {
           </ul>
         ) : (
           <Empty title="No snapshots yet">Save one from Alex&rsquo;s case above, or from any demo case below.</Empty>
+        )}
+      </Panel>
+
+      <Panel title="Test students you added" aside={<span className="text-[13px] text-label-2">{(students ?? []).length} students</span>}>
+        <p className="mb-3 text-[14.5px] leading-[21px] text-label-2">Students an advisor or admin added with a <strong>demo.test</strong> email. <strong>Delete completely</strong> removes every case, every file and the account, so the email can be used again. Erasing a case alone keeps the account.</p>
+        {students?.length ? (
+          <ul className="-mx-5 sm:-mx-6">
+            {students.map((p) => (
+              <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-separator px-5 py-3 last:border-b-0 sm:px-6">
+                <span className="min-w-0 flex-1 basis-56">
+                  <span className="block truncate text-[15px] font-semibold">{p.name}</span>
+                  <span className="block truncate text-[13px] text-label-2">{p.email} · added {formatDate(p.created_at)}{p.reference ? ` · ${p.reference}` : " · no case"}</span>
+                </span>
+                {p.stage ? <StageBadge stage={p.stage} /> : null}
+                <AccountBadge status={p} />
+                <StepForm action={deleteStudent} values={{ person: p.id, label: p.name }} quiet>
+                  <Submit size="sm" variant="plain" confirm={`Delete ${p.name} (${p.email}) completely? Their ${p.reference ? "case, its files" : "account"} and their account go, and it can't be undone. Snapshots you saved of their case stay.`}>Delete completely</Submit>
+                </StepForm>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <Empty title="No test students">Add one from an advisor&rsquo;s Caseload → Add a student, with an email ending in demo.test.</Empty>
         )}
       </Panel>
 

@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
 import { Check, Copy, KeyRound, LogOut, Plus, Search, Trash2, UserCheck, UserX, X } from "lucide-react";
-import { AlertFilled, CheckCircleFilled } from "@/components/ui/filled-icons";
+import { AlertFilled, CheckCircleFilled, ClockFilled, KeyFilled } from "@/components/ui/filled-icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
@@ -28,6 +28,8 @@ export type Person = {
   active: boolean;
   mustChangePassword: boolean;
   lastSignInAt: string | null;
+  /** When they chose their own password, if they have since this was recorded. */
+  passwordSetAt: string | null;
 };
 
 export type AdminEvent = { id: string; action: string; at: string; actor: string | null; target: string | null; detail: Record<string, unknown> };
@@ -50,10 +52,12 @@ function lastSeen(at: string | null) {
   return `Signed in ${new Date(at).toLocaleDateString("en-CA", { day: "numeric", month: "short", year: "numeric" })}`;
 }
 
-function status(p: Person): { label: string; tone: "success" | "neutral" | "warning" | "danger" } {
+function status(p: Person): { label: string; tone: "success" | "neutral" | "warning" | "danger"; icon?: ReactNode; hint?: string } {
   if (!p.active) return { label: "Deactivated", tone: "danger" };
   if (!p.canSignIn) return { label: "No sign-in", tone: "neutral" };
-  if (p.mustChangePassword) return { label: "Choosing a password", tone: "warning" };
+  if (p.mustChangePassword && !p.lastSignInAt) return { label: "Temporary password, unused", tone: "neutral", icon: <ClockFilled />, hint: "Hasn't signed in with the temporary password yet." };
+  if (p.mustChangePassword) return { label: "Signed in, temporary password", tone: "warning", icon: <KeyFilled />, hint: "Signed in but hasn't chosen their own password yet." };
+  if (p.passwordSetAt) return { label: "Own password set", tone: "success", icon: <CheckCircleFilled />, hint: `Chose their own password on ${new Date(p.passwordSetAt).toLocaleDateString("en-CA", { day: "numeric", month: "short", year: "numeric" })}.` };
   return { label: "Active", tone: "success" };
 }
 
@@ -513,7 +517,7 @@ export function PeopleManager({ people, events, selfId }: { people: Person[]; ev
                       ))}
                     </span>
                     <span className="flex items-center justify-between gap-3 sm:w-[190px] sm:flex-col sm:items-end sm:gap-1">
-                      <Badge tone={s.tone}>{s.label}</Badge>
+                      <span title={s.hint}><Badge tone={s.tone} icon={s.icon}>{s.label}</Badge></span>
                       <span className="text-[12.5px] text-label-2">{mounted && p.canSignIn ? lastSeen(p.lastSignInAt) : " "}</span>
                     </span>
                   </button>

@@ -53,7 +53,9 @@ const asked = (c: FullCase) =>
   c.pathway === "course"
     ? `Course-based portfolio asking for: ${c.courses.map((k) => `${k.code} ${k.title} (${k.credits} credits, ${k.level} level)`).join("; ")}`
     : `Competency-based portfolio asking for ${c.requested_lower} lower-level and ${c.requested_upper} upper-level elective credits`;
-const planText = (c: FullCase) => c.plan.map((p) => `${p.code} | ${p.title} | ${p.credits} credits | ${p.level} | ${p.area} | ${p.status.replace("_", " ")}${p.note ? ` | ${p.note}` : ""}`).join("\n");
+const planRows = (c: FullCase) => c.plan.map((p) => `${p.code} | ${p.title} | ${p.credits} credits | ${p.level} | ${p.area} | ${p.status.replace("_", " ")}${p.note ? ` | ${p.note}` : ""}`).join("\n");
+/** The Program Plan table, and the Degree Works audit the advisor uploaded (as read from the file). */
+const planText = (c: FullCase) => [planRows(c), c.degree_works_text ? `DEGREE WORKS AUDIT (text read from the PDF the advisor uploaded)\n${c.degree_works_text.slice(0, 40_000)}` : ""].filter(Boolean).join("\n\n");
 const courseText = (c: FullCase) =>
   c.courses.map((k) => `${k.code} ${k.title}: ${k.description}\nRecommended first: ${k.recommended ?? "none"}\nOutcomes:\n${c.criteria.filter((x) => x.course_id === k.id).map((x) => `- ${x.code} ${x.title}. ${x.lower_text || x.upper_text}`).join("\n")}`).join("\n\n");
 const criteriaText = (c: FullCase) => c.criteria.map((k) => `${k.code} ${k.title}. ${k.lower_text ? `Lower: ${k.lower_text}` : ""}${k.upper_text ? ` Upper: ${k.upper_text}` : ""}`).join("\n");
@@ -86,9 +88,12 @@ const isAssessor = (c: FullCase, id: string) => c.assessors.some((a) => a.id ===
 export const features: Record<FeatureKey, Feature> = {
   credit_room: {
     roles: ["advisor"],
-    schema: obj({ verdict: en("room", "no_room", "unclear"), summary: str, courses: list(obj({ code: str, fit: en("fits", "already_counted", "conflict", "check"), reason: str })), missing: list(flag), concerns: list(str), questions: list(str) }),
-    task: `Check whether the student's program has room for the credit they ask for.
-Don't state credit totals: the app counts them from the plan.
+    blocked: (c) => (c.plan.length || c.degree_works_text ? null : "Upload the student's Degree Works audit first, so there's a plan to check against."),
+    schema: obj({ verdict: en("room", "no_room", "unclear"), summary: str, room_lower: { type: "integer" }, room_upper: { type: "integer" }, room_basis: str, courses: list(obj({ code: str, fit: en("fits", "already_counted", "conflict", "check"), reason: str })), missing: list(flag), concerns: list(str), questions: list(str) }),
+    task: `Check whether the student's program has room for the credit they ask for. The plan is a Program Plan table, a Degree Works audit, or both; an audit lists requirements with courses complete, in progress (IP), transferred (T) or still needed.
+verdict: your call, for the advisor to confirm. "room" if every requested course (or the requested elective credits) is still needed and not complete, in progress or transferred; "no_room" if none of it can be used; "unclear" if the plan doesn't say.
+room_lower and room_upper: the lower-level (1000 and 2000 level) and upper-level (3000 and 4000 level) credits this request could still fill, counted from the plan: for a course-based request, the credits of each requested course that is still needed; for elective credit, the elective credits still needed at each level, up to what is asked for. 0 if none. room_basis: one sentence on how you counted, naming the requirement lines you used.
+summary: 2 to 4 sentences for the advisor's note.
 courses: for a course-based request, one entry per requested course: is it in the plan, still remaining, not already counted, and are recommended earlier courses done? Use "check" if a recommended course is not finished. For a competency-based request leave it empty.
 missing: information the advisor needs and does not have. concerns: anything that could block or duplicate credit later. Go through every course with status remaining or in progress, and name each one whose subject overlaps the learning outcomes asked for, saying which outcome: learning used here can't be used again there. questions: short questions to ask the student or Program Advising.`,
     input: (c) => `REQUEST\n${asked(c)}\nProgram: ${c.program?.name}\n\nPROGRAM PLAN\n${planText(c) || "(no plan on file)"}\n\nUNIVERSITY COURSES\n${courseText(c) || "(not course-based)"}`,

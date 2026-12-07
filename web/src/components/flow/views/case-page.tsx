@@ -16,6 +16,11 @@ import { loadCase } from "@/lib/flow/case";
 import { aiOn } from "@/lib/flow/guard";
 import { nextStep } from "@/lib/flow/next";
 import { pathwayLabel, requestText } from "@/lib/flow/kinds";
+import { loadCatalog } from "@/lib/flow/catalog";
+import { AccountBadge } from "@/components/flow/account-status";
+import { EditCase } from "@/components/flow/edit-case";
+
+const EDITABLE = ["intake", "readiness", "onboarding", "portfolio", "feedback"];
 
 const tabsFor: Record<string, [string, string][]> = {
   advisor: [["overview", "Overview"], ["plan", "Credit room"], ["readiness", "Readiness"], ["portfolio", "Portfolio"], ["feedback", "Feedback"], ["checklist", "Checklist"], ["interview", "Interview"], ["result", "Report and credit"], ["messages", "Messages"]],
@@ -39,9 +44,25 @@ export async function CasePage({ viewer, role, reference, search }: { viewer: Vi
   const officeStep: Record<string, string> = { approval: c.approved_at ? "assign" : "approve", report: "review", decision: c.award?.decided_at ? "release" : "decide" };
   const mine = holds ? (next.who === "manager" || next.who === "director") && holds(officeStep[next.tab] ?? "") : next.who === role;
   const nextTab = tabs.some(([k]) => k === next.tab) ? next.tab : "overview";
+  // Staff see whether the student has used their temporary password; the case's advisor can correct the details.
+  const db = await createClient();
+  const account = role !== "assessor" && c.student ? (await db.rpc("account_status", { p_ids: [c.student.id] })).data?.[0] ?? null : null;
+  const editor = role === "advisor" && c.advisor_id === viewer.id && EDITABLE.includes(c.stage) && c.student ? {
+    ...(await loadCatalog(db)),
+    caseId: c.id,
+    initial: { name: c.student.full_name, email: c.student.email, program: c.program?.code, pathway: c.pathway, courses: c.courses.map((k) => k.code), lower: c.requested_lower, upper: c.requested_upper },
+    emailLocked: account && !account.must_change_password ? "The student has chosen their own password, so only an admin can change their email." : undefined,
+    history: c.events.filter((e) => e.title === "Case details changed").map((e) => ({ id: e.id, at: e.occurred_at, who: e.actor, detail: e.detail })),
+  } : null;
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow={`${c.reference} · ${pathwayLabel(c.pathway)}`} title={c.student?.full_name ?? "Student"} lead={<>{c.program?.name} · asking for {requestText(c)}</>}><StageBadge stage={c.stage} /></PageHeader>
+      <PageHeader eyebrow={`${c.reference} · ${pathwayLabel(c.pathway)}`} title={c.student?.full_name ?? "Student"} lead={<>{c.program?.name} · asking for {requestText(c)}</>}>
+        <div className="flex flex-wrap items-center gap-2">
+          {account ? <AccountBadge status={account} /> : null}
+          <StageBadge stage={c.stage} />
+          {editor ? <EditCase {...editor} /> : null}
+        </div>
+      </PageHeader>
       <StageTrack stage={c.stage} />
       <Tabs base={base} active={tab} tabs={tabs.map(([key, label]) => ({ key, label, dot: mine && key === nextTab && key !== "overview" }))} />
       {tab === "overview" ? <Overview ctx={ctx} mine={mine} next={next} nextTab={nextTab} /> : <Body ctx={ctx} tab={tab} docId={search.doc} />}

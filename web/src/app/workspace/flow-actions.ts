@@ -24,10 +24,12 @@ const id = (f: FormData) => s(f, "case");
 const steps: Record<string, { run: (db: Db, f: FormData) => Reply; done: string }> = {
   start_case: { done: "Your request is open. An advisor will pick it up.", run: (db, f) => db.rpc("student_start_case", { p_program: s(f, "program"), p_pathway: s(f, "pathway"), p_courses: all(f, "courses"), p_lower: n(f, "lower"), p_upper: n(f, "upper") }) },
   claim: { done: "This case is yours.", run: (db, f) => db.rpc("advisor_claim_case", { p_case: id(f) }) },
+  update_case: { done: "Saved. The change and the reason are logged on the case.", run: (db, f) => db.rpc("advisor_update_case", { p_case: id(f), p_full_name: s(f, "name"), p_email: s(f, "email"), p_program: s(f, "program"), p_pathway: s(f, "pathway"), p_courses: all(f, "courses"), p_lower: n(f, "lower"), p_upper: n(f, "upper"), p_reason: s(f, "reason") }) },
   credit_room: { done: "Credit room recorded.", run: (db, f) => db.rpc("advisor_record_credit_room", { p_case: id(f), p_has_room: s(f, "decision") === "room", p_lower: n(f, "lower"), p_upper: n(f, "upper"), p_note: s(f, "note") }) },
   submit_questionnaire: { done: "Sent to your advisor.", run: (db, f) => db.rpc("student_submit_questionnaire", { p_case: id(f) }) },
   recommend: { done: "Recommendation sent.", run: (db, f) => db.rpc("advisor_recommend", { p_case: id(f), p_recommendation: s(f, "recommendation"), p_note: s(f, "note") }) },
   choose: { done: "Your choice is saved.", run: (db, f) => db.rpc("student_choose", { p_case: id(f), p_proceed: s(f, "choice") === "proceed" }) },
+  new_resume: { done: "Sent. Your advisor will read your new resume and send a new recommendation.", run: (db, f) => db.rpc("student_send_new_resume", { p_case: id(f) }) },
   onboarding: { done: "Saved.", run: (db, f) => db.rpc("advisor_update_onboarding", { p_case: id(f), p_fee: yes(f, "fee"), p_registered: yes(f, "registered") }) },
   sign: { done: "Signed.", run: (db, f) => db.rpc("student_sign_statement", { p_case: id(f), p_name: s(f, "name") }) },
   request_feedback: { done: "Sent to your advisor.", run: (db, f) => db.rpc("student_request_feedback", { p_case: id(f), p_note: s(f, "note") }) },

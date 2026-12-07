@@ -88,7 +88,7 @@ export function InterviewLab({ voices, ready, model, records, lengths }: { voice
   const [grading, setGrading] = useState(false);
   const [recording, setRecording] = useState<Recording | null>(null);
   const [camera, setCamera] = useState(true);
-  const live = useRef<{ session?: Session; mic?: MediaStream; inCtx?: AudioContext; outCtx?: AudioContext; node?: AudioWorkletNode; sources: AudioBufferSourceNode[]; next: number; timer?: number; raf?: number; start: number; talk: number; hard: number; warned: boolean; micOff: boolean; ended: boolean; kicked: boolean; closed: boolean; handle?: string; gen: number; reconnecting: boolean; half: boolean; recDest?: MediaStreamAudioDestinationNode; rec?: MediaRecorder; chunks: Blob[] }>({ chunks: [], gen: 0, reconnecting: false, half: false,  sources: [], next: 0, start: 0, talk: 120, hard: 150, warned: false, micOff: false, ended: false, kicked: false, closed: false });
+  const live = useRef<{ session?: Session; mic?: MediaStream; inCtx?: AudioContext; outCtx?: AudioContext; node?: AudioWorkletNode; sources: AudioBufferSourceNode[]; next: number; timer?: number; raf?: number; start: number; talk: number; hard: number; warned: boolean; micOff: boolean; ended: boolean; kicked: boolean; closed: boolean; handle?: string; gen: number; reconnecting: boolean; half: boolean; recDest?: MediaStreamAudioDestinationNode; rec?: MediaRecorder; chunks: Blob[]; heard?: number; loud?: number }>({ chunks: [], gen: 0, reconnecting: false, half: false,  sources: [], next: 0, start: 0, talk: 120, hard: 150, warned: false, micOff: false, ended: false, kicked: false, closed: false });
   const transcript = useRef<HTMLDivElement>(null);
   const linesRef = useRef<Line[]>([]);
   const talkedRef = useRef(0);
@@ -109,7 +109,7 @@ export function InterviewLab({ voices, ready, model, records, lengths }: { voice
     setPlan(j as Plan); setPhase("ready");
   }
 
-  const say = (who: Line["who"], raw: string) => { const text = raw.replace(/<[^>]*>/g, ""); if (!text.trim()) return; const split = who === "ai" && take(); setLines((l) => (l.at(-1)?.who === who && !split ? [...l.slice(0, -1), { ...l.at(-1)!, text: l.at(-1)!.text + text }] : [...l, { who, text: text.trimStart(), at: elapsed() }])); };
+  const say = (who: Line["who"], raw: string) => { const text = raw.replace(/<[^>]*>/g, ""); if (!text.trim()) return; const split = who === "ai" && take(); setLines((l) => (l.at(-1)?.who === who && !split ? [...l.slice(0, -1), { ...l.at(-1)!, text: l.at(-1)!.text + text }] : [...l, { who, text: text.trimStart(), at: who === "you" && live.current.heard != null ? live.current.heard : elapsed() }])); };
   const elapsed = () => (live.current.start ? Math.round((performance.now() - live.current.start) / 100) / 10 : 0);
 
   function play(b64: string) {
@@ -158,6 +158,7 @@ export function InterviewLab({ voices, ready, model, records, lengths }: { voice
     // After the person's time is up, the session ends once the closing words have played.
     if (c?.turnComplete) {
       turnEnded.current = true;
+      L.heard = undefined;
       if (L.warned) L.closed = true;
       // When the interviewer finished speaking (the audio may still be playing), to measure the pause before the answer.
       const end = elapsed() + Math.max(0, L.next - (L.outCtx?.currentTime ?? 0));
@@ -237,7 +238,14 @@ export function InterviewLab({ voices, ready, model, records, lengths }: { voice
       let peak = 0;
       L.node.port.onmessage = (e) => {
         const chunk = new Int16Array(e.data as ArrayBuffer);
-        for (let i = 0; i < chunk.length; i += 8) peak = Math.max(peak, Math.abs(chunk[i]) / 0x8000);
+        let p = 0;
+        for (let i = 0; i < chunk.length; i += 8) p = Math.max(p, Math.abs(chunk[i]) / 0x8000);
+        peak = Math.max(peak, p);
+        // When the person starts speaking (three loud 40 ms chunks in a row, once the interviewer's
+        // audio has finished, so its echo doesn't count): their words are transcribed later, so their
+        // line is timed from here, and the pause before an answer is measured from the interviewer's last word to this.
+        L.loud = p > 0.05 ? (L.loud ?? 0) + 1 : 0;
+        if (L.loud >= 3 && L.heard == null && L.start && L.next <= (L.outCtx?.currentTime ?? 0)) L.heard = Math.max(0, elapsed() - 0.12);
         if (!L.micOff && L.start && !L.reconnecting) L.session?.sendRealtimeInput({ audio: { data: toBase64(e.data as ArrayBuffer), mimeType: "audio/pcm;rate=16000" } });
       };
       src.connect(L.node);

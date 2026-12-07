@@ -4,7 +4,8 @@ import { CalendarFilled, CheckCircleFilled, VideoFilled } from "@/components/ui/
 import { AiPanel } from "@/components/flow/ai-panel";
 import { CaseList } from "@/components/flow/case-list";
 import { Field, Input, Select, StepForm, Submit, Textarea } from "@/components/flow/form";
-import { NewPassword } from "@/components/flow/new-password";
+import { AddStudent } from "@/components/flow/new-password";
+import { loadCatalog } from "@/lib/flow/catalog";
 import { Empty, Facts, Note, PageHeader, Panel, RowLink, StageBadge } from "@/components/flow/ui";
 import { ChecklistRead, CommentCard, FeedbackHistory, RatingTable, ReportText, cells, ratingHead, type Ctx } from "@/components/flow/views/shared";
 import { addComment, tickChecklist } from "@/app/workspace/flow-actions";
@@ -21,12 +22,12 @@ const base = "/workspace/advisor";
 
 export async function CaseloadPage({ viewer }: { viewer: Viewer }) {
   const db = await createClient();
-  const [cases, { data: programs }, { data: courses }] = await Promise.all([listCases(db), db.from("programs").select("code, name").order("name"), db.from("courses").select("code, title, credits, level").order("code")]);
+  const [cases, catalog] = await Promise.all([listCases(db), loadCatalog(db)]);
   const mine = cases.filter((c) => c.advisorId === viewer.id);
   const free = cases.filter((c) => !c.advisorId && c.stage !== "closed");
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Advisor · Caseload" title="Your caseload" lead="Every student you advise, from the first question to the credit being recorded." />
+      <PageHeader eyebrow="Advisor · Caseload" title="Your caseload" lead="Every student you advise, from the first question to the credit being recorded."><AddStudent advisor={viewer.name} {...catalog} /></PageHeader>
       {free.length ? (
         <section className="card overflow-hidden" aria-label="Waiting for an advisor">
           <h2 className="border-b border-separator px-5 py-4 text-[17px] font-semibold sm:px-6">Waiting for an advisor</h2>
@@ -39,9 +40,6 @@ export async function CaseloadPage({ viewer }: { viewer: Viewer }) {
         </section>
       ) : null}
       <CaseList rows={toRows(mine, base)} today={todayISO()} showAdvisor={false} />
-      <Panel title="Add a student">
-        <details><summary className="inline-flex min-h-9 cursor-pointer items-center text-[14px] font-medium text-accent-text">Create an account and open a case</summary><div className="mt-4"><NewPassword programs={programs ?? []} courses={courses ?? []} /></div></details>
-      </Panel>
     </div>
   );
 }

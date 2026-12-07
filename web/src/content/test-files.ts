@@ -109,8 +109,12 @@ export const testFiles: { path: string; bytes: number }[] = [
   "bytes": 62129
  },
  {
+  "path": "2-university/Degree-Works-Alex-M.pdf",
+  "bytes": 128062
+ },
+ {
   "path": "2-university/Program-Plan-BCS.pdf",
   "bytes": 71633
  }
 ];
-export const testZip = { path: "alex-morgan-case-study.zip", bytes: 898012 };
+export const testZip = { path: "alex-morgan-case-study.zip", bytes: 970442 };

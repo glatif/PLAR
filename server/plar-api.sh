@@ -26,7 +26,7 @@ set -euo pipefail
 : "${PLAR_DB:=plar-api-db}"
 REPO="$(cd "$HERE/.." && pwd)"
 DIR=/opt/projects/plar-api
-ssh "${SSH_OPTS[@]}" "$TARGET" true 2>/dev/null || { key_help; exit 1; }
+ssh "${SSH_OPTS[@]}" "$TARGET" true </dev/null 2>/dev/null || { key_help; exit 1; }
 run() { ssh "${SSH_OPTS[@]}" "$TARGET" "$@"; }
 psql_remote() { run "docker exec -i $PLAR_DB psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q $*"; }
 

@@ -92,3 +92,17 @@ export async function deleteSnapshot(_p: StepState, f: FormData): Promise<StepSt
   refresh();
   return { ok: true, message: "Snapshot deleted." };
 }
+
+/** Deletes a test student completely: the files of every case, the cases, then the account (so the email is free). */
+export async function deleteStudent(_p: StepState, f: FormData): Promise<StepState> {
+  const db = await createClient();
+  const { data: cases, error: check } = await db.rpc("admin_student_cases", { p_user: s(f, "person") });
+  if (check) return { error: explain(check) };
+  let removed = 0;
+  for (const c of cases ?? []) removed += await removeCaseFiles(db, c);
+  const { error } = await db.rpc("admin_delete_student", { p_user: s(f, "person") });
+  if (error) return { error: explain(error) };
+  refresh();
+  return { ok: true, message: `Deleted ${s(f, "label") || "the student"}${cases?.length ? `, ${plural(cases.length, "case")}` : ""}${removed ? ` and ${plural(removed, "file")}` : ""}. The email can be used again.` };
+}
+

@@ -430,6 +430,11 @@ export type Database = {
           credit_level: Database["public"]["Enums"]["credit_level"]
           credit_recorded_at: string | null
           credit_requested_at: string | null
+          degree_works_at: string | null
+          degree_works_by: string | null
+          degree_works_name: string | null
+          degree_works_path: string | null
+          degree_works_text: string | null
           due_on: string | null
           evidence_count: number
           fee_paid_at: string | null
@@ -438,6 +443,7 @@ export type Database = {
           program_id: string
           recommendation: string | null
           recommendation_note: string | null
+          recommended_at: string | null
           reference: string
           registered_at: string | null
           released_at: string | null
@@ -466,6 +472,11 @@ export type Database = {
           credit_level: Database["public"]["Enums"]["credit_level"]
           credit_recorded_at?: string | null
           credit_requested_at?: string | null
+          degree_works_at?: string | null
+          degree_works_by?: string | null
+          degree_works_name?: string | null
+          degree_works_path?: string | null
+          degree_works_text?: string | null
           due_on?: string | null
           evidence_count?: number
           fee_paid_at?: string | null
@@ -474,6 +485,7 @@ export type Database = {
           program_id: string
           recommendation?: string | null
           recommendation_note?: string | null
+          recommended_at?: string | null
           reference: string
           registered_at?: string | null
           released_at?: string | null
@@ -502,6 +514,11 @@ export type Database = {
           credit_level?: Database["public"]["Enums"]["credit_level"]
           credit_recorded_at?: string | null
           credit_requested_at?: string | null
+          degree_works_at?: string | null
+          degree_works_by?: string | null
+          degree_works_name?: string | null
+          degree_works_path?: string | null
+          degree_works_text?: string | null
           due_on?: string | null
           evidence_count?: number
           fee_paid_at?: string | null
@@ -510,6 +527,7 @@ export type Database = {
           program_id?: string
           recommendation?: string | null
           recommendation_note?: string | null
+          recommended_at?: string | null
           reference?: string
           registered_at?: string | null
           released_at?: string | null
@@ -1437,24 +1455,57 @@ export type Database = {
         }
         Relationships: []
       }
+      program_courses: {
+        Row: {
+          course_id: string
+          program_id: string
+        }
+        Insert: {
+          course_id: string
+          program_id: string
+        }
+        Update: {
+          course_id?: string
+          program_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "program_courses_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "courses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "program_courses_program_id_fkey"
+            columns: ["program_id"]
+            isOneToOne: false
+            referencedRelation: "programs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       programs: {
         Row: {
           code: string
           created_at: string
           id: string
           name: string
+          source_url: string | null
         }
         Insert: {
           code: string
           created_at?: string
           id?: string
           name: string
+          source_url?: string | null
         }
         Update: {
           code?: string
           created_at?: string
           id?: string
           name?: string
+          source_url?: string | null
         }
         Relationships: []
       }
@@ -1872,6 +1923,32 @@ export type Database = {
       admin_case_files: { Args: { p_case: string }; Returns: string[] }
       admin_delete_snapshot: { Args: { p_snapshot: string }; Returns: string[] }
       admin_erase_case: { Args: { p_case: string }; Returns: undefined }
+      admin_delete_student: { Args: { p_user: string }; Returns: undefined }
+      admin_student_cases: { Args: { p_user: string }; Returns: string[] }
+      admin_test_students: {
+        Args: never
+        Returns: {
+          case_id: string | null
+          created_at: string
+          email: string
+          id: string
+          last_sign_in_at: string | null
+          must_change_password: boolean
+          name: string
+          password_set_at: string | null
+          reference: string | null
+          stage: Database["public"]["Enums"]["case_stage"] | null
+        }[]
+      }
+      account_status: {
+        Args: { p_ids: string[] }
+        Returns: { id: string; last_sign_in_at: string | null; must_change_password: boolean; password_set_at: string | null }[]
+      }
+      advisor_set_degree_works: { Args: { p_case: string; p_name: string; p_path: string; p_text: string }; Returns: string | null }
+      advisor_update_case: {
+        Args: { p_case: string; p_courses: string[]; p_email: string; p_full_name: string; p_lower: number; p_pathway: string; p_program: string; p_reason: string; p_upper: number }
+        Returns: undefined
+      }
       admin_restore_replaces: {
         Args: { p_snapshot: string }
         Returns: { id: string; reference: string; stage: Database["public"]["Enums"]["case_stage"] }[]
@@ -2090,6 +2167,7 @@ export type Database = {
         Args: { p_case: string; p_proceed: boolean }
         Returns: undefined
       }
+      student_send_new_resume: { Args: { p_case: string }; Returns: undefined }
       student_mark_comment: {
         Args: { p_comment: string; p_done: boolean }
         Returns: undefined

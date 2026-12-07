@@ -1,10 +1,13 @@
 import Link from "next/link";
-import { Check, Download } from "lucide-react";
+import { Check, FileText } from "lucide-react";
 import { AiBadge, Badge, type Tone } from "@/components/ui/badge";
 import { CheckCircleFilled, MessageFilled } from "@/components/ui/filled-icons";
 import { Choices, Field, Input, Select, StepForm, Submit, Textarea } from "@/components/flow/form";
 import { Empty, Facts, Panel, Prose } from "@/components/flow/ui";
 import { AiPanel } from "@/components/flow/ai-panel";
+import { UploadButton } from "@/components/flow/upload";
+import { DocFrame, FileView } from "@/components/flow/file-viewer";
+import { canView } from "@/lib/flow/files";
 import { sendMessage, updateComment } from "@/app/workspace/flow-actions";
 import type { Viewer } from "@/lib/auth";
 import type { RoleSlug } from "@/lib/roles";
@@ -168,14 +171,36 @@ export function PlanTab({ c, role, ai }: Ctx) {
   const run = c.runs.find((r) => r.feature === "credit_room" && r.status === "done");
   const used = run?.human_action === "used" ? (run.output as { summary?: string } | null) : null;
   const decision = c.decisions.find((d) => d.kind === "credit_room");
-  const room = roomInPlan(c);
+  const planned = roomInPlan(c);
+  // With no Program Plan table, the AI's count from the Degree Works audit fills the numbers in, for the advisor to check.
+  const counted = run?.output as { room_lower?: number; room_upper?: number } | null;
+  const fromAudit = !c.plan.length && typeof counted?.room_lower === "number";
+  const room = fromAudit ? { lower: counted!.room_lower!, upper: counted!.room_upper ?? 0 } : planned;
   const acting = role === "advisor" && c.stage === "intake" && c.advisor_id;
+  const advising = role === "advisor" && c.stage !== "closed" && c.advisor_id;
   return (
     <div className="space-y-6">
+      <Panel title="Degree Works audit" tone={acting && !c.degree_works_path ? "accent" : undefined} aside={c.degree_works_at ? <span className="text-[13px] text-label-2">Added {formatDate(c.degree_works_at)}</span> : undefined}>
+        {c.degree_works_path ? (
+          <div className="space-y-3">
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px]"><FileText aria-hidden className="size-5 text-label-3" /><a href={`/api/degree-works?case=${c.id}`} target="_blank" rel="noreferrer" className="font-medium text-accent-text hover:underline">{c.degree_works_name}</a><span className="text-[13px] text-label-2">{(c.degree_works_text ?? "").split(/\s+/).length} words read · the AI check reads this, with names and numbers masked</span></p>
+            <details><summary className="inline-flex min-h-9 cursor-pointer items-center text-[14px] font-medium text-accent-text">See the text read from it</summary><pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap rounded-sm bg-surface-2 p-3 font-mono text-[12.5px] leading-[18px]">{c.degree_works_text}</pre></details>
+            {advising ? <UploadButton endpoint="/api/degree-works" accept=".pdf,.docx,.txt" fields={{ case: c.id }} label="Replace with a newer audit" variant="neutral" /> : null}
+          </div>
+        ) : advising ? (
+          <div className="space-y-3">
+            <p className="text-[14.5px] leading-[21px] text-label-2">The student&rsquo;s degree audit from Degree Works: what&rsquo;s done, in progress and still needed. Save it from Degree Works as a PDF and upload it here. <strong className="text-label">Check with AI</strong> then reads it to see whether there&rsquo;s room for this request.</p>
+            <UploadButton endpoint="/api/degree-works" accept=".pdf,.docx,.txt" fields={{ case: c.id }} label="Upload Degree Works" variant="primary" />
+          </div>
+        ) : <p className="text-[14.5px] text-label-2">No Degree Works audit on file.</p>}
+      </Panel>
       {acting || run ? <AiPanel feature="credit_room" reference={c.reference} runs={c.runs} enabled={ai("credit_room")} names={names(c)} use="draft" readOnly={!acting} blocked={acting ? null : "The room is already recorded."} /> : null}
       {acting ? (
         <Panel title="Is there room for PLAR credit?" tone="accent">
-          <p className="-mt-1 mb-4 text-[14.5px] text-label-2">Counted from the Program Plan: <strong className="text-label">{room.lower} lower-level and {room.upper} upper-level</strong> credits still open for what the student asks for ({c.requested_lower} lower, {c.requested_upper} upper).</p>
+          <p className="-mt-1 mb-4 text-[14.5px] text-label-2">
+            {fromAudit ? <>Counted by AI from the Degree Works audit (check it against the audit): </> : c.plan.length ? <>Counted from the Program Plan: </> : <>No Program Plan or count yet. Upload the Degree Works audit and run <strong className="text-label">Check with AI</strong>, or type the numbers yourself: </>}
+            <strong className="text-label">{room.lower} lower-level and {room.upper} upper-level</strong> credits still open for what the student asks for ({c.requested_lower} lower, {c.requested_upper} upper).
+          </p>
           <StepForm key={run?.id ?? "none"} name="credit_room" values={{ case: c.id }} className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2"><Field label="Lower-level credits with room"><Input type="number" name="lower" min={0} max={60} defaultValue={room.lower} /></Field><Field label="Upper-level credits with room"><Input type="number" name="upper" min={0} max={60} defaultValue={room.upper} /></Field></div>
             <Field label="Note" hint="Kept on the case. Needed if there's no room."><Textarea key={used ? "ai" : "own"} name="note" rows={3} defaultValue={used?.summary ?? ""} /></Field>
@@ -201,7 +226,7 @@ export function PlanTab({ c, role, ai }: Ctx) {
               <tbody>{c.plan.map((p) => { const asked = c.courses.some((k) => k.code === p.code); const [tone, label] = planTone[p.status] ?? planTone.remaining; return <tr key={p.id} className={cn("border-b border-separator last:border-b-0", asked && "bg-accent-subtle")}><td className="py-2.5 pr-3"><span className="font-medium">{p.code}</span> {p.title}{asked ? <Badge tone="accent" className="ml-2">Asked for</Badge> : null}{p.note ? <span className="block text-[13px] text-label-2">{p.note}</span> : null}</td><td className="px-2 tabular-nums">{p.credits}</td><td className="px-2 capitalize">{p.level}</td><td className="px-2 text-label-2">{p.area}</td><td className="pl-2"><Badge tone={tone}>{label}</Badge></td></tr>; })}</tbody>
             </table>
           </div>
-        ) : <p className="text-[14.5px] text-label-2">No Program Plan on file. Ask Program Advising for it.</p>}
+        ) : <p className="text-[14.5px] text-label-2">No Program Plan table on file{c.degree_works_path ? ": the Degree Works audit above stands in for it" : ". Upload the Degree Works audit above, or ask Program Advising for the plan"}.</p>}
       </Panel>
     </div>
   );
@@ -236,19 +261,22 @@ export function ReadinessTab({ c, role, ai }: Ctx) {
               const qs = c.questions.filter((q) => q.criterion_code === g);
               const y = (l: string) => { const x = qs.filter((q) => q.level === l); return `${x.filter((q) => answers[String(q.position)]).length}/${x.length}`; };
               return (
-                <details key={g} className="rounded-sm px-3 open:bg-surface-2"><summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-[14.5px] font-medium">{title(g)}<span className="flex gap-2 text-[13px] font-normal tabular-nums text-label-2"><span>Lower {y("lower")}</span><span>Upper {y("upper")}</span></span></summary>
+                <details key={g} open className="rounded-sm px-3 open:bg-surface-2"><summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-[14.5px] font-medium">{title(g)}<span className="flex gap-2 text-[13px] font-normal tabular-nums text-label-2"><span>Lower {y("lower")}</span><span>Upper {y("upper")}</span></span></summary>
                   <ul className="space-y-1.5 pb-3">{qs.map((q) => <li key={q.position} className="flex justify-between gap-4 text-[14px] leading-[20px]"><span>{q.body}</span><strong className={answers[String(q.position)] ? "text-success" : "text-label-2"}>{answers[String(q.position)] ? "Yes" : "No"}</strong></li>)}</ul></details>
               );
             })}
           </div>
         </Panel>
       ) : null}
-      {resume ? <Panel title="Resume" aside={resume.file_path ? <FileLink id={resume.id} name={resume.file_name} /> : null}><Prose text={resume.content} /></Panel> : null}
+      {resume ? (
+        <Panel title="Resume" aside={resume.file_path ? <FileView file={{ id: resume.id, name: resume.file_name, mime: resume.mime }} label="Full screen" /> : null}>
+          {resume.file_path && canView(resume.mime) ? <DocFrame file={{ id: resume.id, name: resume.file_name, mime: resume.mime }} /> : <Prose text={resume.content} />}
+        </Panel>
+      ) : null}
     </div>
   );
 }
 
-const FileLink = ({ id, name }: { id: string; name: string | null }) => <a href={`/api/portfolio/files/${id}`} className="inline-flex min-h-9 items-center gap-1.5 text-[14px] font-medium text-accent-text hover:underline"><Download className="size-4" />{name ?? "Open file"}</a>;
 
 /** The whole portfolio: a list on the left, the chosen part on the right. */
 export function PortfolioTab({ c, base, docId, tab = "portfolio", aside }: { c: FullCase; base: string; docId?: string; tab?: string; aside?: (docId: string) => React.ReactNode }) {
@@ -266,7 +294,7 @@ export function PortfolioTab({ c, base, docId, tab = "portfolio", aside }: { c: 
         })}
       </nav>
       <div className="min-w-0 space-y-5">
-        <Panel title={`${d.evidence_no ? `Evidence ${d.evidence_no}. ` : ""}${d.title}`} aside={d.file_path ? <FileLink id={d.id} name={d.file_name} /> : <span className="text-[13px] text-label-2">{words(d.content)} words</span>}>
+        <Panel title={`${d.evidence_no ? `Evidence ${d.evidence_no}. ` : ""}${d.title}`} aside={d.file_path ? <FileView file={{ id: d.id, name: d.file_name, mime: d.mime }} /> : <span className="text-[13px] text-label-2">{words(d.content)} words</span>}>
           {k ? <p className="mb-4 rounded-sm bg-surface-2 px-3.5 py-2.5 text-[13.5px] leading-[20px] text-label-2"><strong className="text-label">{c.pathway === "course" ? `${k.code} ` : ""}{k.title}.</strong> {k.lower_text} {k.upper_text}</p> : null}
           {d.description ? <p className="mb-4 text-[15px] leading-[22px]"><strong>What it is and why:</strong> {d.description}</p> : null}
           {d.content ? <Prose text={d.content} marks={comments.map((x) => x.quote)} /> : <p className="text-[14.5px] text-label-2">{answered(d) ? "No text could be read from this file. Open it to view." : "No text."}</p>}

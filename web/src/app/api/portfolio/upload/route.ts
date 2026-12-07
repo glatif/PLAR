@@ -16,6 +16,7 @@ export async function POST(request: NextRequest) {
   const data = Buffer.from(await file.arrayBuffer());
   const mime = sniff(data, file.type);
   if (!mime || !ACCEPTED[mime]) return Response.json({ error: "Use a Word (.docx), PDF, text, PNG or JPEG file." }, { status: 400 });
+  if (form.get("kind") === "resume" && !["pdf", "docx"].includes(ACCEPTED[mime])) return Response.json({ error: "Resumes must be a Word (.docx) or PDF file." }, { status: 400 });
 
   const db = await createClient();
   const { data: { user } } = await db.auth.getUser();

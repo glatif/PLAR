@@ -6,8 +6,11 @@ import { ButtonLink } from "@/components/ui/button";
 import { CalendarFilled, CheckCircleFilled, FileFilled, FolderFilled, MessageFilled, VideoFilled } from "@/components/ui/filled-icons";
 import { Field, Input, Select, StepForm, Submit, Textarea } from "@/components/flow/form";
 import { UploadButton } from "@/components/flow/upload";
+import { FileView } from "@/components/flow/file-viewer";
+import { ResumeChoice } from "@/components/flow/resume-choice";
 import { Empty, Facts, Meter, Note, PageHeader, Panel, Prose } from "@/components/flow/ui";
 import { CommentCard, ConcernForm, Messages, ResultSummary } from "@/components/flow/views/shared";
+import { loadCatalog } from "@/lib/flow/catalog";
 import { StartCase } from "@/components/flow/start-case";
 import { deleteDocument, loadSamples, saveAnswers, saveDocument } from "@/app/workspace/flow-actions";
 import type { Viewer } from "@/lib/auth";
@@ -40,16 +43,17 @@ export async function ReadinessPage({ viewer }: { viewer: Viewer }) {
   const c = await myCase(viewer);
   const db = await createClient();
   if (!c || (c.stage === "closed" && c.closed_reason !== "completed")) {
-    const [{ data: programs }, { data: courses }] = await Promise.all([db.from("programs").select("code, name").order("name"), db.from("courses").select("code, title, credits, level").order("code")]);
+    const catalog = await loadCatalog(db);
     return (
       <div className="space-y-6">
         <PageHeader eyebrow="Student · Readiness" title="Start PLAR" lead="PLAR gives credit for what you've learned outside university. Tell us what you'd like to ask for, and an advisor checks there's room in your program." />
         {c ? <Note>{c.closed_reason === "no_room" ? "Your last request closed because there was no room for credit in your program." : "You chose not to go ahead last time. You can ask again whenever you like."}</Note> : null}
-        <Panel title="What would you like credit for?"><StartCase programs={programs ?? []} courses={courses ?? []} /></Panel>
+        <Panel title="What would you like credit for?"><StartCase {...catalog} /></Panel>
       </div>
     );
   }
   const resume = c.documents.find((d) => d.kind === "resume");
+  const resumeFile = resume?.file_path ? { id: resume.id, name: resume.file_name, mime: resume.mime } : null;
   const answers = (c.questionnaire?.answers ?? {}) as Record<string, boolean>;
   const count = Object.keys(answers).length;
   const sent = Boolean(c.questionnaire?.submitted_at);
@@ -69,28 +73,29 @@ export async function ReadinessPage({ viewer }: { viewer: Viewer }) {
 
       {c.stage === "intake" ? <Panel><Empty title="Your advisor is checking your program" icon={<CheckCircleFilled className="size-6" />}>{c.advisor ? `${c.advisor.full_name} is comparing your Program Plan with what you're asking for.` : "An advisor will pick this up."} You don&rsquo;t need to do anything yet.</Empty></Panel> : null}
 
+      {c.stage === "readiness" && sent && !c.recommendation ? <Note>{c.advisor ? `${c.advisor.full_name} is` : "Your advisor is"} reading your questionnaire and resume, and will send you a recommendation here.</Note> : null}
+
       {c.recommendation ? (
         <Panel title="Your advisor's recommendation" tone={c.stage === "readiness" ? "accent" : undefined} aside={<Badge tone={c.recommendation === "proceed" ? "success" : "warning"}>{recommendationLabel[c.recommendation]}</Badge>}>
           <p className="whitespace-pre-line font-serif text-[16px] leading-[26px]">{c.recommendation_note}</p>
           {c.stage === "readiness" ? (
-            <StepForm name="choose" values={{ case: c.id }} className="mt-5 border-t border-separator pt-5">
-              <p className="mb-3 text-[14.5px] text-label-2">The choice is yours, whatever the recommendation.</p>
-              <div className="flex flex-wrap gap-2"><Submit name="choice" value="proceed">Go ahead</Submit><Submit name="choice" value="decline" variant="neutral" confirm="Close this request? You can start again later.">Not for now</Submit></div>
-            </StepForm>
-          ) : <p className="mt-4 text-[14px] text-label-2">{c.student_choice === "proceed" ? "You chose to go ahead." : "You chose not to go ahead."}</p>}
+            <ResumeChoice caseId={c.id} resume={resumeFile} changed={Boolean(resume?.file_path && c.recommended_at && resume.updated_at > c.recommended_at)} />
+          ) : <p className="mt-4 text-[14px] text-label-2">{c.student_choice === "proceed" ? "You continued with your submission." : "You withdrew this request."}</p>}
         </Panel>
       ) : null}
 
       {c.stage === "onboarding" ? (
         <Panel title="Before your portfolio opens" tone="accent">
-          <ul className="space-y-3">
-            <Tick done={Boolean(c.fee_paid_at)} title="PLAR fee" detail={c.fee_paid_at ? `Received ${formatDate(c.fee_paid_at)}` : "Your advisor sends the payment details, and confirms when the fee arrives."} />
-            <Tick done={Boolean(c.registered_at)} title="Registration" detail={c.registered_at ? `Done ${formatDate(c.registered_at)}` : "Your advisor registers you with Records."} />
-            <Tick done={Boolean(c.statement_signed_at)} title="Statement of Authenticity" detail={c.statement_signed_at ? `Signed ${formatDate(c.statement_signed_at)} as ${c.statement_name}` : "Sign it below."} />
+          <p className="text-[15px] leading-[23px]">Here&rsquo;s what happens next:</p>
+          <ul className="mt-2 list-disc space-y-2 pl-5 text-[15px] leading-[23px] marker:text-label-3">
+            <li><strong className="font-semibold">PLAR fee.</strong> Your advisor sends you the payment details. {c.fee_paid_at ? <span className="text-success">Received {formatDate(c.fee_paid_at)}.</span> : "Pay it with TRU, and your advisor confirms when it arrives."}</li>
+            <li><strong className="font-semibold">Registration.</strong> Once your fee is in, your advisor registers you for PLAR with Records. {c.registered_at ? <span className="text-success">Done {formatDate(c.registered_at)}.</span> : null}</li>
+            <li><strong className="font-semibold">Statement of Authenticity.</strong> {c.statement_signed_at ? <span className="text-success">Signed {formatDate(c.statement_signed_at)} as {c.statement_name}.</span> : "Sign it below to say you\u2019ve read these steps and that your portfolio will be your own work."}</li>
+            <li><strong className="font-semibold">Your portfolio opens.</strong> When all three are done, you can start building your portfolio here.</li>
           </ul>
           {!c.statement_signed_at ? (
             <StepForm name="sign" values={{ case: c.id }} className="mt-5 space-y-4 border-t border-separator pt-5">
-              <p className="font-serif text-[16px] leading-[25px]">I confirm that this portfolio is my own work, that it describes my own experience and learning truthfully, and that I have permission to include the evidence in it. I understand the portfolio may be checked.</p>
+              <p className="font-serif text-[16px] leading-[25px]">I acknowledge the steps above: the PLAR fee, and my registration once the fee is paid. I confirm that my portfolio will be my own work, that it will describe my own experience and learning truthfully, and that I have permission to include the evidence in it. I understand the portfolio may be checked.</p>
               <Field label="Type your full name to sign" hint={`Exactly as on your account: ${c.student?.full_name}`}><Input name="name" autoComplete="off" required /></Field>
               <Submit>Sign the statement</Submit>
             </StepForm>
@@ -101,10 +106,11 @@ export async function ReadinessPage({ viewer }: { viewer: Viewer }) {
       {c.stage !== "intake" ? (
         <>
           <Panel title="Resume" aside={resume ? <Badge tone="success" icon={<CheckCircleFilled />}>Added</Badge> : <Badge tone="warning">Needed</Badge>}>
-            <p className="mb-4 text-[14.5px] text-label-2">{kindInfo.resume.about}</p>
+            <p className="text-[14.5px] text-label-2">{kindInfo.resume.about}</p>
+            <p className="mb-4 mt-1 text-[14.5px] text-label-2"><strong className="font-semibold text-label">Word (.docx) or PDF only</strong>, up to 20 MB.</p>
             <div className="flex flex-wrap items-start gap-2">
-              {resume ? <ButtonLink href={`${base}/portfolio/${resume.id}`} variant="neutral" size="sm" className="h-10 px-4 text-[14px]">Open your resume</ButtonLink> : null}
-              {!sent ? <><UploadButton fields={{ case: c.id, kind: "resume", title: "Resume", doc: resume?.id }} label={resume ? "Replace with a file" : "Upload your resume"} variant="secondary" />{!resume ? <ButtonLink href={`${base}/portfolio/new?kind=resume`} variant="plain" size="sm" className="h-10 px-4 text-[14px]">Write it here</ButtonLink> : null}</> : null}
+              {resumeFile ? <FileView file={resumeFile} label="View your resume" size="md" /> : resume ? <ButtonLink href={`${base}/portfolio/${resume.id}`} variant="neutral" size="sm" className="h-10 px-4 text-[14px]">Open your resume</ButtonLink> : null}
+              {!sent ? <UploadButton fields={{ case: c.id, kind: "resume", title: "Resume", doc: resume?.id }} accept=".docx,.pdf" label={resume ? "Replace with a new file" : "Upload your resume"} variant="secondary" /> : null}
             </div>
           </Panel>
 
@@ -122,15 +128,6 @@ export async function ReadinessPage({ viewer }: { viewer: Viewer }) {
         </>
       ) : null}
     </div>
-  );
-}
-
-function Tick({ done, title, detail }: { done: boolean; title: string; detail: string }) {
-  return (
-    <li className="flex gap-3">
-      <span className={`mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full ${done ? "bg-accent text-on-accent" : "shadow-[inset_0_0_0_1.5px_var(--border-strong)]"}`}>{done ? <Check className="size-3.5" aria-label="Done" /> : null}</span>
-      <span><span className="block text-[15px] font-medium">{title}</span><span className="block text-[14px] leading-[20px] text-label-2">{detail}</span></span>
-    </li>
   );
 }
 

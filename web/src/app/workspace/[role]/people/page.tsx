@@ -40,6 +40,8 @@ async function People({ params }: { params: PageProps<"/workspace/[role]/people"
     return <p className="card p-6 text-[15px] text-danger">People couldn&rsquo;t be loaded. Try again in a moment.</p>;
   }
 
+  const { data: accounts } = await supabase.rpc("account_status", { p_ids: (rows ?? []).map((r) => r.id) });
+  const setAt = new Map((accounts ?? []).map((a) => [a.id, a.password_set_at]));
   const people: Person[] = (rows ?? []).map((r) => ({
     id: r.id,
     email: r.email,
@@ -49,6 +51,7 @@ async function People({ params }: { params: PageProps<"/workspace/[role]/people"
     active: r.active,
     mustChangePassword: r.must_change_password,
     lastSignInAt: r.last_sign_in_at,
+    passwordSetAt: setAt.get(r.id) ?? null,
   }));
 
   const events: AdminEvent[] = (eventRows ?? []).map((e) => ({

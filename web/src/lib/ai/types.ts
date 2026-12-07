@@ -4,7 +4,7 @@ export type Importance = "high" | "medium" | "low";
 export type Flag = { item: string; why: string; importance: Importance };
 
 export type Outputs = {
-  credit_room: { verdict: "room" | "no_room" | "unclear"; summary: string; courses: { code: string; fit: "fits" | "already_counted" | "conflict" | "check"; reason: string }[]; missing: Flag[]; concerns: string[]; questions: string[] };
+  credit_room: { verdict: "room" | "no_room" | "unclear"; summary: string; room_lower?: number; room_upper?: number; room_basis?: string; courses: { code: string; fit: "fits" | "already_counted" | "conflict" | "check"; reason: string }[]; missing: Flag[]; concerns: string[]; questions: string[] };
   recommendation: { suggestion: "proceed" | "strengthen" | "not_now"; confidence: Importance; summary: string; strengths: string[]; gaps: Flag[]; draft_note: string };
   feedback: { summary_draft: string; comments: { criterion_code: string; quote: string; body: string; kind: "encourage" | "develop" | "missing" }[]; missing: Flag[] };
   checklist: { summary: string; items: { key: string; state: "ok" | "issue" | "unclear"; note: string }[] };
@@ -19,7 +19,7 @@ export type Outputs = {
 export type FeatureKey = keyof Outputs;
 
 export const featureInfo: Record<FeatureKey, { label: string; button: string; who: string; about: string; audience: "advising" | "panel" | "office" }> = {
-  credit_room: { label: "Credit-room check", button: "Check with AI", who: "Advisor", about: "Compares the Program Plan and the university's courses with what the student is asking for.", audience: "advising" },
+  credit_room: { label: "Credit-room check", button: "Check with AI", who: "Advisor", about: "Compares the Program Plan or Degree Works audit and the university's courses with what the student is asking for.", audience: "advising" },
   recommendation: { label: "Readiness recommendation", button: "Suggest with AI", who: "Advisor", about: "Reads the questionnaire and resume and suggests a recommendation.", audience: "advising" },
   feedback: { label: "Feedback first pass", button: "First pass with AI", who: "Advisor", about: "Suggests comments on the portfolio. Each one waits for the advisor to keep, change or dismiss it.", audience: "advising" },
   checklist: { label: "Final checklist", button: "Check with AI", who: "Advisor", about: "Looks for anything missing before the portfolio goes for approval.", audience: "advising" },
