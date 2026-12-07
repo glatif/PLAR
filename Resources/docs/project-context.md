@@ -85,7 +85,7 @@ Team-internal notes that keep the project's working context in this folder. They
 - [x] **Six roles and Microsoft demo sign-in (2026-11-19):** see the decision above. `npm run check` passes 18 of 18; the new pgTAP role test passes 8 of 8 (run on hosted dev inside a rolled-back transaction).
 - [x] **The full flow (2026-11-24):** every role's pages, AI help, case study and synthetic history. `npm run walk` in `harness/` drives the whole case study through the real app.
 - [x] **Manual-testing fixes (2026-12-07):** Add a student at the top in its own window; the program plan comes from the Degree Works upload. Built locally; see the decisions table.
-- [ ] **Commit and deploy** the 2026-12-07 web changes. The database already has both migrations, so until the web app is deployed the live site shows the old flat course list.
+- [x] **Committed and deployed** the 2026-12-07 changes (`d246e6f`, live at https://plar.airl.ca).
 - [ ] Ask someone in the department to **review the course catalog** (`supabase/seed/catalog.json`), especially which courses each program offers and the credits that defaulted to 3.
 - [ ] Confirm with the department: the course-based pathway, AI on real student work, AI rating help, the readiness questions and standard comments (sample wording for now).
 - [ ] M1: rest of the schema, TRU Microsoft Entra ID sign-in (needs TRU IT: app registration, tenant, redirect URL), case record, audit log.
