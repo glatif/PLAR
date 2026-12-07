@@ -4,8 +4,29 @@
     {
       "name": "plar-web",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev", "--prefix", "web", "--", "--port", "3100"],
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--prefix",
+        "web",
+        "--",
+        "--port",
+        "3100"
+      ],
       "port": 3100
+    },
+    {
+      "name": "showcase-studio",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "hyperframes",
+        "preview",
+        "../plar-showcase-video",
+        "--port",
+        "3002",
+        "--no-open"
+      ],
+      "port": 3002
     }
   ]
 }
