@@ -122,7 +122,7 @@ export function SectionUploader({ caseId, kind, limit, accept, types, files, edi
           )}
         >
           <CloudUpload className={cn("size-7", dragging ? "text-accent" : "text-label-3")} />
-          <p className="text-[15px] font-medium">{dragging ? "Drop to upload" : single && files.length ? "Drag a new file here to replace it, or click to choose" : "Drag your files here, or click to choose"}</p>
+          <p className="text-[15px] font-medium">{dragging ? "Drop to upload" : single && files.length ? "Drag a new file here to replace it, or click to choose" : single ? "Drag your file here, or click to choose" : "Drag your files here, or click to choose"}</p>
           <p className="text-[13px] text-label-2">{types} only · up to 20 MB each{single ? "" : ` · ${files.length} of ${limit} added`}</p>
         </div>
       ) : editable && !single && !legacy ? <p className="rounded-md bg-surface-2 px-4 py-3 text-[14px] text-label-2">All {limit} added. Delete one to add another.</p> : null}
