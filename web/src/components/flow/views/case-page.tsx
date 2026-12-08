@@ -120,7 +120,7 @@ async function Body({ ctx, tab, docId }: { ctx: Ctx; tab: string; docId?: string
     case "interview": return role === "advisor" ? <AdvisorInterviewTab {...ctx} /> : <AssessorInterviewTab {...ctx} />;
     case "result": return <AdvisorResultTab {...ctx} />;
     case "report": return role === "assessor" ? <ReportTab {...ctx} /> : <OfficeReportTab {...ctx} />;
-    default: return <FeedbackHistory c={c} />;
+    default: return <FeedbackHistory c={c} base={base} />;
   }
 }
 

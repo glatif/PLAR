@@ -66,12 +66,17 @@ export async function addSuggestedComments(runId: string, reference: string): Pr
   const run = c?.runs.find((r) => r.id === runId && r.feature === "feedback");
   const round = c?.rounds.find((r) => r.status === "requested");
   if (!c || !run?.output || !round) return { ok: false, error: "There is no open round to add these to." };
-  const out = run.output as unknown as { comments: { criterion_code: string; quote: string; body: string; kind: string }[]; summary_draft: string };
+  const out = run.output as unknown as { comments: { part?: string; criterion_code: string; quote: string; body: string; kind: string }[]; summary_draft: string };
   const rows = out.comments.map((x) => {
     const criterion = c.criteria.find((k) => k.code === x.criterion_code);
     const quote = x.quote.trim();
     const docs = c.documents.filter((d) => d.content);
-    const doc = (quote && docs.find((d) => d.content.includes(quote))) || (criterion && docs.find((d) => d.kind === "demonstration" && d.criterion_id === criterion.id));
+    const ofPart = x.part && x.part !== "whole" ? c.documents.filter((d) => d.kind === x.part) : [];
+    // The file the comment is about: the one holding the quote, else the only file of its part, else the
+    // Demonstration of Learning file that covers its outcome (by link, or by naming the outcome's code).
+    const doc = (quote && docs.find((d) => d.content.includes(quote)))
+      || (ofPart.length === 1 ? ofPart[0] : null)
+      || (criterion && (docs.find((d) => d.kind === "demonstration" && d.criterion_id === criterion.id) || docs.find((d) => d.kind === "demonstration" && d.content.includes(criterion.code))));
     // A quote that isn't word for word in the portfolio isn't shown as one.
     return { round_id: round.id, case_id: c.id, document_id: doc ? doc.id : null, criterion_id: criterion?.id ?? null, quote: quote && doc && doc.content.includes(quote) ? quote : null, body: x.body, kind: x.kind, source: "ai", state: "suggested" };
   });

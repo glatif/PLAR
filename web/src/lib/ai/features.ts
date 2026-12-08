@@ -3,6 +3,8 @@ import "server-only";
 import type { FeatureKey } from "@/lib/ai/types";
 import type { AppRole, FullCase } from "@/lib/flow/case";
 import { scaleRange } from "@/lib/flow/case";
+import { kindLabel, roundLabel } from "@/lib/flow/kinds";
+import { formatWhen } from "@/lib/format";
 import type { createClient } from "@/lib/supabase/server";
 
 // Each feature: who may run it and when, what it reads, what it is asked, and the exact form of its answer.
@@ -85,6 +87,24 @@ const scale = (c: FullCase) => {
   const met = c.criteria.filter((k) => { const f = c.finals.find((x) => x.criterion_id === k.id); return [f?.value_lower, f?.value_upper].some((v) => v === "S" || v === "O"); }).length;
   return c.pathway === "competency" ? `${met} of 8 competencies rated S or O. The Assessment Scale points to ${scaleRange(met, c.requested_lower).join(" to ")} lower and ${scaleRange(met, c.requested_upper).join(" to ")} upper credits; assessors may use discretion and record why.` : `${met} of ${c.criteria.length} outcomes rated S or O.`;
 };
+/** Which file a comment is on, as a person would say it. */
+const onFile = (c: FullCase, id: string | null) => { const d = c.documents.find((x) => x.id === id); return d ? `${kindLabel(d.kind)} "${d.file_name ?? d.title}"` : "the portfolio as a whole"; };
+/** Every feedback round: when it was sent and released, the advisor's overall note, and each comment with its file. */
+const roundsText = (c: FullCase) =>
+  c.rounds.map((r) => {
+    const list = c.comments.filter((x) => x.round_id === r.id && x.state === "kept");
+    return `${roundLabel[r.kind] ?? r.kind}: sent by the student ${formatWhen(r.requested_at)}, ${r.released_at ? `released by the advisor ${formatWhen(r.released_at)}` : "still with the advisor"}.${r.student_note ? `\nThe student's note when sending: ${r.student_note}` : ""}
+The advisor's overall note to the student: ${r.summary || "(none)"}
+Comments (${list.length}):
+${list.map((x) => `- On ${onFile(c, x.document_id)} [${x.kind === "encourage" ? "keep doing this" : x.kind === "missing" ? "missing" : "say more"}]: ${x.quote ? `"${x.quote}" ` : ""}${x.body}${x.resolved ? " (the student marked it done)" : ""}`).join("\n") || "(none)"}`;
+  }).join("\n\n") || "(no feedback rounds)";
+/** What happened on the case, oldest first, with dates and times (no names of staff). */
+const historyText = (c: FullCase) =>
+  [`Started ${c.started_on ?? "(unknown)"}. Stage now: ${c.stage}.`,
+    ...[...c.events].reverse().map((e) => `${formatWhen(e.occurred_at)}: ${e.title}${e.detail ? ` (${e.detail.slice(0, 400)})` : ""}`),
+  ].join("\n");
+const decisionsText = (c: FullCase) => c.decisions.map((d) => `${formatWhen(d.created_at)} ${d.kind.replace("_", " ")}: ${d.decision.replace("_", " ")}${d.reason ? ` (${d.reason})` : ""}`).join("\n") || "(none)";
+
 /** Assessor A, B, C… in a fixed order, so no name or ID is sent. */
 const assessorLabel = (i: number) => `Assessor ${String.fromCharCode(65 + Math.floor(i / 26) - 1).replace("@", "")}${String.fromCharCode(65 + (i % 26))}`;
 const isAssessor = (c: FullCase, id: string) => c.assessors.some((a) => a.id === id);
@@ -113,11 +133,11 @@ gaps: include unexplained periods in the resume and any requested outcome the re
   feedback: {
     roles: ["advisor"],
     blocked: (c) => (c.rounds.some((r) => r.status === "requested") ? null : "There is no open feedback round."),
-    schema: obj({ summary_draft: str, comments: list(obj({ criterion_code: str, quote: str, body: str, kind: en("encourage", "develop", "missing") })), missing: list(flag) }),
+    schema: obj({ summary_draft: str, comments: list(obj({ part: en("cover_letter", "resume", "demonstration", "evidence", "reference", "whole"), criterion_code: str, quote: str, body: str, kind: en("encourage", "develop", "missing") })), missing: list(flag) }),
     task: `Suggest first-pass comments for the advisor to consider. The advisor guides and never grades.
 For a detailed round give 10 to 16 comments across the portfolio; for a second round give 5 to 8 on what is still unresolved; for a final check give only what must change.
 At most 3 comments may be "encourage"; spend the rest on what to develop or add, across different outcomes and the resume. Begin comments in different ways.
-comments: criterion_code is the code of the outcome or competency the passage is about (the documents name them in headings), or "" for the cover letter, resume or evidence notes. quote is an exact phrase from that passage, or "" if something is missing. body is 1 or 2 sentences in the advisor's voice: encouraging, impartial, about what the student could do more of. For example "You could say more about" or "What did you understand afterwards?", never "this is strong" or "I like this". At most one question per comment. kind: encourage (keep doing this), develop (say more about the learning), missing (something required isn't there).
+comments: part is the part of the portfolio the comment is about ("whole" only if it is about no single part). criterion_code is the code of the outcome or competency the passage is about (the documents name them in headings), or "" for the cover letter, resume or evidence notes. quote is an exact phrase from that passage, or "" if something is missing. body is 1 or 2 sentences in the advisor's voice: encouraging, impartial, about what the student could do more of. For example "You could say more about" or "What did you understand afterwards?", never "this is strong" or "I like this". At most one question per comment. kind: encourage (keep doing this), develop (say more about the learning), missing (something required isn't there).
 missing: required things not found. Check the resume's dates entry by entry for months no entry covers. Include: an outcome with a very short or experience-only answer, an outcome with no evidence, evidence with no reason for being included, resume gaps, the student number in the cover letter. summary_draft: 4 to 6 sentences to the student.`,
     input: (c) => {
       const open = c.rounds.find((r) => r.status === "requested");
@@ -137,8 +157,16 @@ double: name each course still to take in the plan whose subject overlaps this l
   approval: {
     roles: ["manager", "director"],
     blocked: (c) => (c.stage === "approval" ? null : "This case isn't waiting for approval."),
-    schema: obj({ ready: en("ready", "check", "not_ready"), summary: str, flags: list(flag), assessors: list(obj({ name: str, fit: en("strong", "possible", "weak"), reason: str })) }),
-    task: `Brief the person who approves portfolios for assessment. This is not an assessment: say whether it is complete enough to be assessed fairly, and flag what matters for the decision (missing parts, evidence that doesn't support a claim, possible double counting against the Program Plan, unresolved advisor comments, anything the checklist says that the portfolio doesn't). Most important first.
+    schema: obj({ overview: str, ready: en("ready", "check", "not_ready"), summary: str, flags: list(flag), assessors: list(obj({ name: str, fit: en("strong", "possible", "weak"), reason: str })) }),
+    task: `Brief the person who approves portfolios for assessment. This is not an assessment: don't rate the learning or predict credit.
+overview: write this first. 4 or 5 short paragraphs of plain, natural prose (about 300 to 420 words in all), separated by a blank line, so the manager understands the whole case without opening anything else. No headings, lists or labels. In order:
+1. The student and the request: their background in a sentence or two (from the resume and cover letter), what they ask for, and what the credit-room check found.
+2. How the case got here: the readiness recommendation and the student's choice, and the main steps with their dates.
+3. What the advisor asked the student to do: go through each feedback round in turn, say when it was released, and name the main things to fix and the file each was about (for example "add a reason for Evidence 10 in the evidence file").
+4. What the student did about it: compare each request with the portfolio as it is now, and say plainly which were dealt with, which only partly, and which can't be seen.
+5. What is still open and worth checking before approving. Leave this paragraph out only if nothing is open.
+ready: whether it is complete enough to be assessed fairly. summary: 2 or 3 sentences, the bottom line for the decision.
+flags: what matters for the decision (missing parts, evidence that doesn't support a claim, possible double counting against the Program Plan, advisor requests that weren't acted on, anything the checklist says that the portfolio doesn't). Most important first.
 assessors: for each assessor listed, how well their expertise and current load fit this portfolio. Use the assessor labels exactly as given.`,
     labels: async (db) => {
       const { data } = await db.from("assessor_profiles").select("user_id, person:profiles(full_name)").order("user_id");
@@ -151,14 +179,17 @@ assessors: for each assessor listed, how well their expertise and current load f
       ]);
       const busy = (id: string) => (load ?? []).filter((l) => l.assessor_id === id).length;
       const people = (profiles ?? []).map((p, i) => `${assessorLabel(i)}: expertise ${p.expertise.join(", ")}; ${busy(p.user_id)} of ${p.capacity} cases; available ${p.availability}`).join("\n");
-      return `REQUEST\n${asked(c)}\n\nPROGRAM PLAN\n${planText(c)}\n\nCHECKLIST (advisor)\n${c.checklist.map((i) => `${i.label}: ${i.state}${i.note ? ` (${i.note})` : ""}`).join("\n")}\n\nADVISOR COMMENTS THE STUDENT HASN'T MARKED DONE\n${c.comments.filter((x) => x.state === "kept" && !x.resolved && x.kind !== "encourage").map((x) => `- ${x.body}`).join("\n") || "(none)"}\n\nASSESSORS\n${people}\n\nPORTFOLIO\n${portfolio(c)}`;
+      return `REQUEST\n${asked(c)}\n\nPROGRAM PLAN\n${planText(c)}\n\nDECISIONS ON RECORD\n${decisionsText(c)}\n\nCASE HISTORY (oldest first)\n${historyText(c)}\n\nFEEDBACK ROUNDS (oldest first)\n${roundsText(c)}\n\nCHECKLIST (advisor)\n${c.checklist.map((i) => `${i.label}: ${i.state}${i.note ? ` (${i.note})` : ""}`).join("\n")}\n\nASSESSORS\n${people}\n\nPORTFOLIO AS IT IS NOW\n${portfolio(c)}`;
     },
   },
   evidence_map: {
     roles: ["assessor"],
     blocked: (c, me) => (isAssessor(c, me) ? null : "Only this case's assessors can run this."),
-    schema: obj({ criteria: list(obj({ code: str, coverage: en("clear", "partial", "not_found"), points: list(obj({ quote: str, where: str })), gap: str })), notes: list(str) }),
-    task: `Map the portfolio to each criterion so the assessor can find things quickly. Give one entry per criterion code. points: up to 3 exact quotes, and where each is (section, or evidence number). coverage says only whether the portfolio addresses it, not how well. Use "clear" only when what the criterion names is shown directly; if it is shown only through a tool or framework that does it for the student, or only claimed, use "partial" and say so in gap. gap: what isn't shown, or "" . notes: passages that describe experience without learning, possible double counting, claims with no evidence. Do NOT rate, score or suggest credit.`,
+    schema: obj({ criteria: list(obj({ code: str, plain: str, coverage: en("clear", "partial", "not_found"), lean: en("I", "S", "O"), lean_why: str, points: list(obj({ quote: str, where: str })), gap: str })), notes: list(str) }),
+    task: `Map the portfolio to each criterion so the assessor can find things quickly. Give one entry per criterion code. points: up to 3 exact quotes, and where each is (section, or evidence number). coverage says only whether the portfolio addresses it, not how well. Use "clear" only when what the criterion names is shown directly; if it is shown only through a tool or framework that does it for the student, or only claimed, use "partial" and say so in gap. gap: what isn't shown, or "" . notes: passages that describe experience without learning, possible double counting, claims with no evidence.
+plain: one short sentence in everyday words, with no jargon or criterion codes, saying what the portfolio shows for this criterion (for example "They explain how they test pages on slow phones and what they changed because of it.").
+lean: the rating you would lean towards from the portfolio alone: I (not substantiated by what's written), S (meets several of the criteria) or O (meets several, especially at a high level). If unsure, choose the lower one. It is only a starting point for the assessor, who rates on their own. Don't suggest credit.
+lean_why: one short sentence in plain words on why you lean that way, pointing to what is there or missing (for example "Two clear examples with what they learned, but nothing at a higher level.").`,
     input: (c) => `WHAT IT IS JUDGED AGAINST\n${criteriaText(c)}\n\nPROGRAM PLAN\n${planText(c)}\n\nPORTFOLIO\n${portfolio(c)}`,
   },
   questions: {

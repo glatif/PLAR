@@ -95,6 +95,12 @@ export function formatDateTime(iso: string | null | undefined) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: TZ, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
 }
 
+/** "Dec 7, 3:04 p.m.": a date with the time, for decisions and feedback. */
+export function formatWhen(iso: string | null | undefined) {
+  if (!iso) return "—";
+  return new Intl.DateTimeFormat("en-CA", { timeZone: TZ, day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
+}
+
 export function plural(n: number, word: string, many = `${word}s`) {
   return `${n} ${n === 1 ? word : many}`;
 }

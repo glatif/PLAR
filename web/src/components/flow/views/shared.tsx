@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Check, FileText } from "lucide-react";
 import { AiBadge, Badge, type Tone } from "@/components/ui/badge";
-import { CheckCircleFilled, MessageFilled } from "@/components/ui/filled-icons";
+import { CheckCircleFilled, FolderFilled, MessageFilled } from "@/components/ui/filled-icons";
 import { Choices, Field, Input, Select, StepForm, Submit, Textarea } from "@/components/flow/form";
 import { Empty, Facts, Panel, Prose } from "@/components/flow/ui";
 import { AiPanel } from "@/components/flow/ai-panel";
@@ -16,7 +16,7 @@ import { criterionLabel, names } from "@/lib/flow/guard";
 import { scaleRange, type FullCase } from "@/lib/flow/case";
 import { answered, creditText, displayOrder, kindLabel, recommendationLabel, requestText, roomInPlan, roundLabel, words } from "@/lib/flow/kinds";
 import { cn } from "@/lib/cn";
-import { formatDate, formatDateTime, initials, plural, timeAgo } from "@/lib/format";
+import { formatDate, formatDateTime, formatWhen, initials, plural, timeAgo } from "@/lib/format";
 
 export type Ctx = { c: FullCase; viewer: Viewer; role: RoleSlug; base: string; ai: (f: FeatureKey) => boolean };
 
@@ -25,17 +25,19 @@ export type Ctx = { c: FullCase; viewer: Viewer; role: RoleSlug; base: string; a
 // ---------------------------------------------------------------------------
 const commentMeta: Record<string, [Tone, string]> = { encourage: ["success", "Keep doing this"], develop: ["info", "Say more"], missing: ["warning", "Missing"] };
 
-export function CommentCard({ c, comment, mode, link }: { c: FullCase; comment: FullCase["comments"][number]; mode: "student" | "advisor" | "read"; link?: boolean }) {
+/** `bare`: the file is named above the card already (the student's Feedback page), so no file name and no "Mark as done". */
+export function CommentCard({ c, comment, mode, link, bare, n }: { c: FullCase; comment: FullCase["comments"][number]; mode: "student" | "advisor" | "read"; link?: boolean; bare?: boolean; n?: number }) {
   const [tone, label] = commentMeta[comment.kind] ?? commentMeta.develop;
   const doc = c.documents.find((d) => d.id === comment.document_id);
   const suggested = comment.state === "suggested";
   return (
     <article className={cn("rounded-md p-4", suggested ? "bg-ai-subtle shadow-[inset_0_0_0_1px_var(--ai-border)]" : "bg-surface shadow-[inset_0_0_0_1px_var(--separator)]", comment.state === "dismissed" && "opacity-55")}>
       <div className="mb-2 flex flex-wrap items-center gap-2">
+        {n ? <span aria-label={`Comment ${n}`} className="inline-flex size-[22px] items-center justify-center rounded-full bg-accent text-[12px] font-semibold text-white">{n}</span> : null}
         <Badge tone={tone}>{label}</Badge>
         {comment.source === "ai" && mode !== "student" ? <AiBadge>{suggested ? "AI suggestion" : "From AI, kept"}</AiBadge> : null}
         {comment.state === "dismissed" ? <Badge>Dismissed</Badge> : null}
-        <span className="text-[13px] text-label-2">{doc && link ? <Link className="hover:underline" href={`/workspace/student/portfolio/${doc.id}`}>{doc.title}</Link> : (doc?.title ?? criterionLabel(c, comment.criterion_id))}</span>
+        {bare && doc ? null : <span className="text-[13px] text-label-2">{doc && link ? <Link className="hover:underline" href={`/workspace/student/portfolio/${doc.id}`}>{doc.title}</Link> : (doc?.title ?? criterionLabel(c, comment.criterion_id))}</span>}
       </div>
       {comment.quote ? <blockquote className="mb-2 border-l-2 border-tangerine-300 pl-3 font-serif text-[15px] leading-[23px] text-label-2">{comment.quote}</blockquote> : null}
       {mode === "advisor" ? (
@@ -50,7 +52,7 @@ export function CommentCard({ c, comment, mode, link }: { c: FullCase; comment: 
       ) : (
         <p className="text-[15px] leading-[22px]">{comment.body}</p>
       )}
-      {mode === "student" ? (
+      {mode === "student" && bare ? null : mode === "student" ? (
         <StepForm name="mark_comment" values={{ comment: comment.id, done: String(!comment.resolved) }} quiet className="mt-3">
           <Submit size="sm" variant={comment.resolved ? "plain" : "neutral"}>{comment.resolved ? <><CheckCircleFilled className="size-4 text-success" />Done · undo</> : <><Check className="size-3.5" />Mark as done</>}</Submit>
         </StepForm>
@@ -142,7 +144,7 @@ function ActivityItems({ events }: { events: FullCase["events"] }) {
         {events.map((e) => (
           <li key={e.id} className="flex gap-3">
             <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-fill-1 text-[10.5px] font-semibold text-label-2">{e.actor ? initials(e.actor) : "PL"}</span>
-            <div className="min-w-0"><p className="text-[14px] leading-[20px]"><span className="font-medium">{e.title}</span>{e.detail ? <span className="text-label-2"> · {e.detail}</span> : null}</p><p className="text-[12.5px] text-label-2">{e.actor ?? "PLAR"} · {formatDate(e.occurred_at)}{e.audience !== "everyone" ? " · staff only" : ""}</p></div>
+            <div className="min-w-0"><p className="text-[14px] leading-[20px]"><span className="font-medium">{e.title}</span>{e.detail ? <span className="text-label-2"> · {e.detail}</span> : null}</p><p className="text-[12.5px] text-label-2">{e.actor ?? "PLAR"} · {formatWhen(e.occurred_at)}{e.audience !== "everyone" ? " · staff only" : ""}</p></div>
           </li>
         ))}
       </ol>
@@ -208,7 +210,7 @@ export function PlanTab({ c, role, ai }: Ctx) {
           </StepForm>
         </Panel>
       ) : decision ? (
-        <Panel title="Credit room"><p className="text-[15px]"><strong>{decision.decision === "room" ? `Room for ${creditText(c.room_lower, c.room_upper)}` : "No room"}</strong> · {decision.person?.full_name ?? "Advisor"}, {formatDate(decision.created_at)}</p>{decision.reason ? <p className="mt-2 font-serif text-[15.5px] leading-[24px]">{decision.reason}</p> : null}</Panel>
+        <Panel title="Credit room"><p className="text-[15px]"><strong>{decision.decision === "room" ? `Room for ${creditText(c.room_lower, c.room_upper)}` : "No room"}</strong> · {decision.person?.full_name ?? "Advisor"}, {formatWhen(decision.created_at)}</p>{decision.reason ? <p className="mt-2 font-serif text-[15.5px] leading-[24px]">{decision.reason}</p> : null}</Panel>
       ) : null}
       {c.courses.map((k) => (
         <Panel key={k.id} title={`${k.code} · ${k.title}`} aside={<Badge>{k.credits} credits · {k.level} level</Badge>}>
@@ -284,20 +286,36 @@ export function PortfolioTab({ c, base, docId, tab = "portfolio", aside }: { c: 
   if (!docs.length) return <Panel><Empty title="Nothing added yet">The portfolio appears here as the student builds it.</Empty></Panel>;
   const d = docs.find((x) => x.id === docId) ?? docs[0];
   const k = c.criteria.find((x) => x.id === d.criterion_id);
-  const comments = c.comments.filter((x) => x.document_id === d.id && x.state !== "dismissed");
+  // The advisor's comments on this file, newest round first, numbered to match the highlights in the text.
+  const rounds = [...c.rounds].reverse();
+  const comments = c.comments.filter((x) => x.document_id === d.id && x.state === "kept")
+    .sort((a, b) => rounds.findIndex((r) => r.id === a.round_id) - rounds.findIndex((r) => r.id === b.round_id));
   return (
     <div className="grid gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
       <nav aria-label="Parts of the portfolio" className="card max-h-64 self-start overflow-y-auto p-2 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-7rem)]">
         {displayOrder.map((kind) => {
           const list = docs.filter((x) => x.kind === kind);
-          return list.length ? <div key={kind} className="mb-2"><p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-label-2">{kindLabel(kind)}</p>{list.map((x) => { const n = c.comments.filter((m) => m.document_id === x.id && m.state !== "dismissed").length; return <Link key={x.id} scroll={false} href={`${base}?tab=${tab}&doc=${x.id}`} aria-current={x.id === d.id ? "page" : undefined} className={cn("flex items-center gap-2 rounded-sm px-3 py-1.5 text-[13.5px] leading-[18px]", x.id === d.id ? "bg-accent-soft font-medium text-accent-ink" : "hover:bg-fill-1")}><span className="line-clamp-2 flex-1">{x.evidence_no ? `${x.evidence_no}. ` : ""}{x.title}</span>{n ? <span className="rounded-full bg-fill-2 px-1.5 text-[11px] tabular-nums">{n}</span> : null}</Link>; })}</div> : null;
+          return list.length ? <div key={kind} className="mb-2"><p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-label-2">{kindLabel(kind)}</p>{list.map((x) => { const n = c.comments.filter((m) => m.document_id === x.id && m.state === "kept").length; return <Link key={x.id} scroll={false} href={`${base}?tab=${tab}&doc=${x.id}`} aria-current={x.id === d.id ? "page" : undefined} className={cn("flex items-center gap-2 rounded-sm px-3 py-1.5 text-[13.5px] leading-[18px]", x.id === d.id ? "bg-accent-soft font-medium text-accent-ink" : "hover:bg-fill-1")}><span className="line-clamp-2 flex-1">{x.evidence_no ? `${x.evidence_no}. ` : ""}{x.title}</span>{n ? <span className="rounded-full bg-fill-2 px-1.5 text-[11px] tabular-nums" title={plural(n, "comment")}>{n}</span> : null}</Link>; })}</div> : null;
         })}
       </nav>
       <div className="min-w-0 space-y-5">
+        {comments.length ? (
+          <Panel title={`Advisor\u2019s comments on this file (${comments.length})`}>
+            <div className="space-y-4">
+              {rounds.filter((r) => comments.some((x) => x.round_id === r.id)).map((r) => (
+                <div key={r.id}>
+                  <p className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-label-2">{roundLabel[r.kind]}{r.released_at ? ` · released ${formatWhen(r.released_at)}` : " · not released yet"}</p>
+                  <div className="grid gap-2.5">{comments.filter((x) => x.round_id === r.id).map((x) => <CommentCard key={x.id} c={c} comment={x} mode="read" bare n={comments.indexOf(x) + 1} />)}</div>
+                </div>
+              ))}
+            </div>
+            {d.content && comments.some((x) => x.quote) ? <p className="mt-3 text-[13px] text-label-2">The numbers match the highlighted passages in the text below.</p> : null}
+          </Panel>
+        ) : null}
         <Panel title={`${d.evidence_no ? `Evidence ${d.evidence_no}. ` : ""}${d.title}`} aside={d.file_path ? <FileView file={{ id: d.id, name: d.file_name, mime: d.mime }} /> : <span className="text-[13px] text-label-2">{words(d.content)} words</span>}>
           {k ? <p className="mb-4 rounded-sm bg-surface-2 px-3.5 py-2.5 text-[13.5px] leading-[20px] text-label-2"><strong className="text-label">{c.pathway === "course" ? `${k.code} ` : ""}{k.title}.</strong> {k.lower_text} {k.upper_text}</p> : null}
           {d.description ? <p className="mb-4 text-[15px] leading-[22px]"><strong>What it is and why:</strong> {d.description}</p> : null}
-          {d.content ? <Prose text={d.content} marks={comments.map((x) => x.quote)} /> : <p className="text-[14.5px] text-label-2">{answered(d) ? "No text could be read from this file. Open it to view." : "No text."}</p>}
+          {d.content ? <Prose text={d.content} marks={comments.map((x) => x.quote)} numbered /> : <p className="text-[14.5px] text-label-2">{answered(d) ? "No text could be read from this file. Open it to view." : "No text."}</p>}
         </Panel>
         {aside?.(d.id)}
       </div>
@@ -305,13 +323,68 @@ export function PortfolioTab({ c, base, docId, tab = "portfolio", aside }: { c: 
   );
 }
 
-export function FeedbackHistory({ c, except }: { c: FullCase; except?: string }) {
+type Doc = FullCase["documents"][number];
+const kindRank = (k: string) => { const i = displayOrder.indexOf(k); return i < 0 ? 99 : i; };
+
+/** A round's comments, one box per file in portfolio order (comments on no file come last). `open` is each file's button. */
+export function CommentsByFile({ c, comments, mode, open }: { c: FullCase; comments: FullCase["comments"]; mode: "student" | "read"; open: (d: Doc) => React.ReactNode }) {
+  const docs = c.documents.filter((d) => comments.some((x) => x.document_id === d.id)).sort((a, b) => kindRank(a.kind) - kindRank(b.kind) || a.title.localeCompare(b.title));
+  const general = comments.filter((x) => !docs.some((d) => d.id === x.document_id));
+  if (!comments.length) return null;
+  const whose = mode === "student" ? "your " : "";
+  const box = (key: string, eyebrow: string, name: string, icon: React.ReactNode, list: typeof comments, action: React.ReactNode) => (
+    <section key={key} aria-label={`${eyebrow} ${name}`} className="overflow-hidden rounded-lg shadow-[inset_0_0_0_1px_var(--separator-strong)]">
+      <header className="flex flex-wrap items-center gap-3 border-b border-separator bg-surface-2 px-4 py-3">
+        {icon}
+        <span className="min-w-0 flex-1 basis-52">
+          <span className="block text-[12px] font-semibold uppercase tracking-wide text-label-2">{eyebrow}</span>
+          <span className="block break-words text-[15.5px] font-semibold">{name}</span>
+        </span>
+        <span className="ml-auto flex items-center gap-1"><span className="mr-1 text-[13px] text-label-2">{plural(list.length, "comment")}</span>{action}</span>
+      </header>
+      <div className="grid gap-3 p-3 sm:p-4">{list.map((x) => <CommentCard key={x.id} c={c} comment={x} mode={mode} bare />)}</div>
+    </section>
+  );
+  return (
+    <div className="space-y-5">
+      {docs.map((d) => box(d.id, `Feedback on ${whose}${kindLabel(d.kind).toLowerCase()}`, d.file_name ?? d.title, <span className="flex size-10 shrink-0 items-center justify-center rounded-sm bg-accent-subtle text-accent-ink"><FileText className="size-5" /></span>, comments.filter((x) => x.document_id === d.id), open(d)))}
+      {general.length ? box("general", "Feedback on", mode === "student" ? "Your portfolio as a whole" : "The portfolio as a whole", <span className="flex size-10 shrink-0 items-center justify-center rounded-sm bg-fill-1 text-label-2"><FolderFilled className="size-5" /></span>, general, null) : null}
+    </div>
+  );
+}
+
+/** The advisor's overall note for a round. */
+export function RoundNote({ text, student }: { text: string; student?: boolean }) {
+  return text ? (
+    <div className="rounded-md bg-surface-2 px-4 py-3.5">
+      <p className="mb-1 text-[12px] font-semibold uppercase tracking-wide text-label-2">{student ? "Your advisor’s overall note" : "Advisor’s overall note to the student"}</p>
+      <p className="whitespace-pre-line font-serif text-[16px] leading-[26px]">{text}</p>
+    </div>
+  ) : null;
+}
+
+/** Every released round for staff: when it was sent and released, the overall note, and each comment under its file. */
+export function FeedbackHistory({ c, base, except }: { c: FullCase; base: string; except?: string }) {
   const rounds = c.rounds.filter((r) => r.status === "released" && r.id !== except).reverse();
   if (!rounds.length) return null;
   return (
     <>{rounds.map((r) => {
       const list = c.comments.filter((x) => x.round_id === r.id && x.state === "kept");
-      return <Panel key={r.id} title={roundLabel[r.kind]} aside={<span className="text-[13px] text-label-2">Released {formatDate(r.released_at)}</span>}>{r.summary ? <p className="whitespace-pre-line font-serif text-[15.5px] leading-[24px]">{r.summary}</p> : null}{list.length ? <details className="mt-3"><summary className="cursor-pointer text-[14px] font-medium text-accent-text">{plural(list.length, "comment")}, {list.filter((x) => x.resolved).length} done</summary><div className="mt-3 grid gap-3">{list.map((x) => <CommentCard key={x.id} c={c} comment={x} mode="read" />)}</div></details> : null}</Panel>;
+      return (
+        <Panel key={r.id} title={roundLabel[r.kind]} aside={<span className="text-[13px] text-label-2">Sent {formatWhen(r.requested_at)} · Released {formatWhen(r.released_at)}</span>}>
+          <div className="space-y-5">
+            {r.student_note ? <p className="text-[14.5px] leading-[21px] text-label-2"><strong className="text-label">Student&rsquo;s note when sending:</strong> &ldquo;{r.student_note}&rdquo;</p> : null}
+            <RoundNote text={r.summary} />
+            <CommentsByFile c={c} comments={list} mode="read" open={(d) => (
+              <>
+                {d.file_path ? <FileView file={{ id: d.id, name: d.file_name, mime: d.mime }} /> : null}
+                <Link href={`${base}?tab=portfolio&doc=${d.id}`} className="inline-flex h-8 items-center rounded-full bg-fill-1 px-3.5 text-[13px] font-semibold hover:bg-fill-2">In portfolio</Link>
+              </>
+            )} />
+            {!list.length && !r.summary ? <p className="text-[14.5px] text-label-2">No comments.</p> : null}
+          </div>
+        </Panel>
+      );
     })}</>
   );
 }
@@ -372,5 +445,5 @@ export function ScaleNote({ c }: { c: FullCase }) {
 export function Decisions({ c }: { c: FullCase }) {
   const label: Record<string, string> = { credit_room: "Credit room", recommendation: "Recommendation", student_choice: "Student's choice", approval: "Approval", assignment: "Assessors assigned", report_review: "Report review", final: "Final decision", release: "Result released" };
   if (!c.decisions.length) return null;
-  return <Panel title="Decisions on record"><ol className="space-y-3">{[...c.decisions].reverse().map((d) => <li key={d.id}><p className="text-[14.5px]"><strong>{label[d.kind]}:</strong> {d.decision.replace("_", " ")} <span className="text-label-2">· {d.person?.full_name ?? "PLAR"}, {formatDate(d.created_at)}</span></p>{d.reason ? <p className="text-[14px] leading-[20px] text-label-2">{d.reason}</p> : null}</li>)}</ol></Panel>;
+  return <Panel title="Decisions on record"><ol className="space-y-3">{[...c.decisions].reverse().map((d) => <li key={d.id}><p className="text-[14.5px]"><strong>{label[d.kind]}:</strong> {d.decision.replace("_", " ")} <span className="text-label-2">· {d.person?.full_name ?? "PLAR"}, {formatWhen(d.created_at)}</span></p>{d.reason ? <p className="text-[14px] leading-[20px] text-label-2">{d.reason}</p> : null}</li>)}</ol></Panel>;
 }

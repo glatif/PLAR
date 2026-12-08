@@ -43,6 +43,7 @@ const steps: Record<string, { run: (db: Db, f: FormData) => Reply; done: string 
   decide_extension: { done: "Saved.", run: (db, f) => db.rpc("advisor_decide_extension", { p_extension: s(f, "extension"), p_approve: s(f, "decision") === "approve" }) },
   approve: { done: "Recorded.", run: (db, f) => db.rpc("office_approve", { p_case: id(f), p_approve: s(f, "decision") === "approve", p_note: s(f, "note") }) },
   assign: { done: "Assessors assigned.", run: (db, f) => db.rpc("office_assign", { p_case: id(f), p_chair: s(f, "chair"), p_writer: s(f, "writer"), p_note: s(f, "note") }) },
+  reassign: { done: "Assessors changed. Anyone new has a task to rate the portfolio.", run: (db, f) => db.rpc("office_reassign", { p_case: id(f), p_chair: s(f, "chair"), p_writer: s(f, "writer"), p_note: s(f, "note") }) },
   submit_ratings: { done: "Your ratings are submitted.", run: (db, f) => db.rpc("assessor_submit_ratings", { p_case: id(f) }) },
   ready: { done: "Marked as ready.", run: (db, f) => db.rpc("assessor_ready", { p_case: id(f) }) },
   book: { done: "Interview booked.", run: (db, f) => db.rpc("advisor_book_interview", { p_case: id(f), p_at: pacific(s(f, "at")), p_mode: s(f, "mode") as "built_in" | "zoom" | "phone", p_minutes: n(f, "minutes") || 90 }) },

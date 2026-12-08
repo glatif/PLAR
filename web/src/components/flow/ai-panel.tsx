@@ -81,6 +81,7 @@ function Result({ feature, output, names }: { feature: FeatureKey; output: unkno
     case "approval": {
       const o = output as Outputs["approval"];
       return (<>
+        {o.overview ? <div><Heading>The case in brief</Heading><div className="space-y-3 font-serif text-[15.5px] leading-[25px]">{o.overview.split(/\n\s*\n/).map((p, i) => <p key={i}>{p.trim()}</p>)}</div></div> : null}
         <Verdict tone={o.ready === "ready" ? "success" : o.ready === "check" ? "warning" : "danger"}>{{ ready: "Looks complete", check: "Check first", not_ready: "Not ready" }[o.ready]}</Verdict>
         <Summary>{o.summary}</Summary><Flags title="Relevant to the decision" items={o.flags} />
         {o.assessors.length ? <div><Heading>Assessor fit</Heading><ul className="space-y-2">{[...o.assessors].sort((a, b) => ["strong", "possible", "weak"].indexOf(a.fit) - ["strong", "possible", "weak"].indexOf(b.fit)).map((a) => <li key={a.name} className="flex flex-col gap-1 text-[14.5px] leading-[21px] sm:flex-row sm:gap-3"><span className="flex shrink-0 items-start gap-2"><strong>{a.name}</strong><Badge tone={a.fit === "strong" ? "success" : a.fit === "possible" ? "info" : "neutral"}>{a.fit}</Badge></span><span>{a.reason}</span></li>)}</ul></div> : null}
@@ -90,7 +91,9 @@ function Result({ feature, output, names }: { feature: FeatureKey; output: unkno
       const o = output as Outputs["evidence_map"];
       return (<>
         <ul className="divide-y divide-separator">{o.criteria.map((k) => (
-          <li key={k.code} className="py-3 first:pt-0"><div className="flex flex-wrap items-center gap-2"><strong className="text-[14.5px]">{c(k.code)}</strong><Badge tone={k.coverage === "clear" ? "success" : k.coverage === "partial" ? "warning" : "danger"}>{{ clear: "Addressed", partial: "Partly", not_found: "Not found" }[k.coverage]}</Badge></div>
+          <li key={k.code} className="py-3 first:pt-0"><div className="flex flex-wrap items-center gap-2"><strong className="text-[14.5px]">{c(k.code)}</strong><Badge tone={k.coverage === "clear" ? "success" : k.coverage === "partial" ? "warning" : "danger"}>{{ clear: "Addressed", partial: "Partly", not_found: "Not found" }[k.coverage]}</Badge>{k.lean ? <span title="The AI's lean from the portfolio alone. You rate on your own." className="inline-flex items-center gap-1.5 text-[13px] text-label-2">AI leans<Badge tone="ai">{{ I: "I · not substantiated", S: "S · satisfactory", O: "O · outstanding" }[k.lean]}</Badge></span> : null}</div>
+            {k.plain ? <p className="mt-1.5 text-[15px] leading-[22px]">{k.plain}</p> : null}
+            {k.lean && k.lean_why ? <p className="mt-1 text-[14px] leading-[20px] text-label-2"><strong className="font-semibold text-ai">Why {k.lean}:</strong> {k.lean_why}</p> : null}
             {k.points.map((p, i) => <p key={i} className="mt-1.5 text-[14px] leading-[21px]"><span className="font-serif">“{p.quote}”</span> <span className="text-label-2">{p.where}</span></p>)}
             {k.gap ? <p className="mt-1.5 text-[14px] leading-[20px] text-warning">{k.gap}</p> : null}</li>
         ))}</ul><Bullets title="Notes" items={o.notes} />

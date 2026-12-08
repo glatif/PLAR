@@ -137,16 +137,18 @@ export function Tabs({ tabs, active, base }: { tabs: { key: string; label: strin
 // ---------------------------------------------------------------------------
 // Safe text: headings, lists, bold and paragraphs, with exact phrases highlighted. No HTML from the text.
 // ---------------------------------------------------------------------------
-function inline(text: string, marks: string[], keyBase: string): ReactNode[] {
+type Mark = { m: string; n: number };
+function inline(text: string, marks: Mark[], keyBase: string, numbered?: boolean): ReactNode[] {
   const out: ReactNode[] = [];
   text.split(/\*\*(.+?)\*\*/g).forEach((part, i) => {
     let rest = part;
     const nodes: ReactNode[] = [];
     while (rest) {
-      const hit = marks.map((m) => ({ m, at: rest.indexOf(m) })).filter((h) => h.at >= 0).sort((a, b) => a.at - b.at)[0];
+      const hit = marks.map((k) => ({ ...k, at: rest.indexOf(k.m) })).filter((h) => h.at >= 0).sort((a, b) => a.at - b.at)[0];
       if (!hit) { nodes.push(rest); break; }
       if (hit.at) nodes.push(rest.slice(0, hit.at));
       nodes.push(<mark key={`${keyBase}-${i}-${nodes.length}`} className="rounded-[3px] bg-tangerine-100 px-0.5 text-label">{hit.m}</mark>);
+      if (numbered) nodes.push(<sup key={`${keyBase}-${i}-${nodes.length}`} aria-label={`comment ${hit.n}`} className="ml-0.5 inline-flex size-[18px] -translate-y-0.5 items-center justify-center rounded-full bg-accent font-sans text-[11px] font-semibold text-white">{hit.n}</sup>);
       rest = rest.slice(hit.at + hit.m.length);
     }
     out.push(i % 2 ? <strong key={`${keyBase}-${i}`}>{nodes}</strong> : <span key={`${keyBase}-${i}`}>{nodes}</span>);
@@ -154,8 +156,9 @@ function inline(text: string, marks: string[], keyBase: string): ReactNode[] {
   return out;
 }
 
-export function Prose({ text, marks = [] }: { text: string; marks?: (string | null)[] }) {
-  const quotes = marks.filter((m): m is string => Boolean(m && m.length > 3));
+/** `numbered`: each highlight gets the number of its comment (its place in `marks`, counting from 1). */
+export function Prose({ text, marks = [], numbered }: { text: string; marks?: (string | null)[]; numbered?: boolean }) {
+  const quotes = marks.map((m, i) => ({ m: m ?? "", n: i + 1 })).filter((k) => k.m.length > 3);
   const blocks = text.trim().split(/\n{2,}/);
   return (
     <div className="space-y-3 font-serif text-[16px] leading-[26px]">
@@ -168,9 +171,9 @@ export function Prose({ text, marks = [] }: { text: string; marks?: (string | nu
           <div key={i}>
             {h ? <p className="font-sans text-[15px] font-semibold">{h[2]}</p> : null}
             {list ? (
-              <ul className="list-disc space-y-1 pl-5">{body.map((l, j) => <li key={j}>{inline(l.replace(/^(- |\d+\. )/, ""), quotes, `${i}-${j}`)}</li>)}</ul>
+              <ul className="list-disc space-y-1 pl-5">{body.map((l, j) => <li key={j}>{inline(l.replace(/^(- |\d+\. )/, ""), quotes, `${i}-${j}`, numbered)}</li>)}</ul>
             ) : body.length ? (
-              <p>{inline(body.join(" "), quotes, `${i}`)}</p>
+              <p>{inline(body.join(" "), quotes, `${i}`, numbered)}</p>
             ) : null}
           </div>
         );

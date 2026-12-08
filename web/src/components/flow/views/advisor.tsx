@@ -16,7 +16,7 @@ import { names } from "@/lib/flow/guard";
 import { creditText, roundLabel } from "@/lib/flow/kinds";
 import { toRows } from "@/lib/flow/rows";
 import { createClient } from "@/lib/supabase/server";
-import { formatDate, formatDateTime, todayISO } from "@/lib/format";
+import { formatDate, formatDateTime, formatWhen, todayISO } from "@/lib/format";
 
 const base = "/workspace/advisor";
 
@@ -95,7 +95,7 @@ export function OnboardingPanel({ c }: Ctx) {
   );
 }
 
-export async function FeedbackTab({ c, role, ai }: Ctx) {
+export async function FeedbackTab({ c, role, ai, base }: Ctx) {
   const round = c.rounds.find((r) => r.status === "requested");
   const advisor = role === "advisor";
   const { data: library } = advisor && round ? await (await createClient()).from("standard_comments").select("id, section, body").order("section") : { data: null };
@@ -130,8 +130,8 @@ export async function FeedbackTab({ c, role, ai }: Ctx) {
             </StepForm>
           </Panel>
         </>
-      ) : round ? <Note>{roundLabel[round.kind]}, with the advisor since {formatDate(round.requested_at)}. {kept.length} comments kept so far.</Note> : null}
-      <FeedbackHistory c={c} />
+      ) : round ? <Note>{roundLabel[round.kind]}, with the advisor since {formatWhen(round.requested_at)}. {kept.length} comments kept so far.</Note> : null}
+      <FeedbackHistory c={c} base={base} />
       {!c.rounds.length ? <Panel><Empty title="No feedback rounds yet">A round opens when the student sends the portfolio.</Empty></Panel> : null}
     </div>
   );

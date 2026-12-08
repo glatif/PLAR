@@ -11,7 +11,7 @@ import { canView } from "@/lib/flow/files";
 import { ResumeChoice } from "@/components/flow/resume-choice";
 import { SectionUploader, type SectionFile } from "@/components/flow/section-uploader";
 import { Empty, Facts, Meter, Note, PageHeader, Panel, Prose } from "@/components/flow/ui";
-import { CommentCard, ConcernForm, Messages, ResultSummary } from "@/components/flow/views/shared";
+import { CommentCard, CommentsByFile, ConcernForm, Messages, ResultSummary, RoundNote } from "@/components/flow/views/shared";
 import { loadCatalog } from "@/lib/flow/catalog";
 import { StartCase } from "@/components/flow/start-case";
 import { deleteDocument, loadSamples, saveAnswers } from "@/app/workspace/flow-actions";
@@ -19,7 +19,7 @@ import type { Viewer } from "@/lib/auth";
 import { loadCase, type FullCase } from "@/lib/flow/case";
 import { answered, creditText, kindInfo, kindLabel, kindOrder, legacyInfo, recommendationLabel, requestText, roundLabel } from "@/lib/flow/kinds";
 import { createClient } from "@/lib/supabase/server";
-import { daysBetween, dueLabel, formatDate, formatDateTime, plural, todayISO } from "@/lib/format";
+import { daysBetween, dueLabel, formatDate, formatDateTime, formatWhen, plural, todayISO } from "@/lib/format";
 
 const base = "/workspace/student";
 
@@ -312,18 +312,32 @@ export async function FeedbackPage({ viewer }: { viewer: Viewer }) {
   const waiting = c.rounds.find((r) => r.status === "requested");
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Student · Feedback" title="Feedback" lead="Your advisor guides, and doesn't grade. Mark each comment done as you act on it." />
-      {waiting ? <Note>{roundLabel[waiting.kind]}: sent {formatDate(waiting.requested_at)}. Your advisor is reading it.</Note> : null}
+      <PageHeader eyebrow="Student · Feedback" title="Feedback" lead="Your advisor guides, and doesn't grade. Each comment sits under the file it's about. When you've made your changes, update your portfolio." />
+      {waiting ? <Note>{roundLabel[waiting.kind]}: sent {formatWhen(waiting.requested_at)}. Your advisor is reading it.</Note> : null}
       {!released.length && !waiting ? <div className="card"><Empty title="No feedback yet" icon={<MessageFilled className="size-6" />}>You get two rounds. Send your portfolio for the first one when you&rsquo;re ready.</Empty></div> : null}
       {released.map((r) => {
         const list = c.comments.filter((x) => x.round_id === r.id);
+        const files = new Set(list.map((x) => x.document_id).filter(Boolean)).size;
         return (
-          <Panel key={r.id} title={roundLabel[r.kind]} aside={<span className="text-[13px] text-label-2">Released {formatDate(r.released_at)}{list.length ? ` · ${list.filter((x) => x.resolved).length} of ${list.length} done` : ""}</span>}>
-            {r.summary ? <p className="whitespace-pre-line font-serif text-[16px] leading-[26px]">{r.summary}</p> : null}
-            {list.length ? <div className="mt-5 grid gap-3">{list.map((x) => <CommentCard key={x.id} c={c} comment={x} mode="student" link />)}</div> : null}
+          <Panel key={r.id} title={roundLabel[r.kind]} aside={<span className="text-[13px] text-label-2">Released {formatWhen(r.released_at)}{list.length ? ` · ${plural(list.length, "comment")}${files ? ` on ${plural(files, "file")}` : ""}` : ""}</span>}>
+            <div className="space-y-5">
+              <RoundNote text={r.summary} student />
+              <CommentsByFile c={c} comments={list} mode="student" open={(d) => d.file_path ? <FileView file={{ id: d.id, name: d.file_name, mime: d.mime }} label="View file" /> : <Link href={`${base}/portfolio/${d.id}`} className="inline-flex h-8 items-center rounded-full bg-fill-1 px-3.5 text-[13px] font-semibold hover:bg-fill-2">Open</Link>} />
+            </div>
           </Panel>
         );
       })}
+      {released.length ? (
+        <Panel tone="accent">
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="min-w-0 flex-1">
+              <h2 className="text-[17px] font-semibold">Ready to make your changes?</h2>
+              <p className="mt-1 text-[14.5px] text-label-2">{c.stage === "portfolio" ? "Open your portfolio to replace any of these files with your updated version, or add new ones." : "Your portfolio is with your advisor now, so files can't be changed until it comes back to you."}</p>
+            </div>
+            {c.stage === "portfolio" ? <ButtonLink href={`${base}/portfolio`}>Update my portfolio<ArrowRight className="size-4" /></ButtonLink> : <ButtonLink href={`${base}/portfolio`} variant="neutral">View my portfolio</ButtonLink>}
+          </div>
+        </Panel>
+      ) : null}
     </div>
   );
 }

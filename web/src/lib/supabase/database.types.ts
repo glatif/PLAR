@@ -2143,6 +2143,15 @@ export type Database = {
         }
         Returns: undefined
       }
+      office_reassign: {
+        Args: {
+          p_case: string
+          p_chair: string
+          p_note: string
+          p_writer: string
+        }
+        Returns: undefined
+      }
       office_decide: {
         Args: {
           p_case: string

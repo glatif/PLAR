@@ -166,7 +166,22 @@ export async function ApprovalTab({ c, role, ai }: Ctx) {
           </StepForm>
         </Panel>
       ) : <NotHeld step="Choosing assessors" />) : null}
-      {c.assessors.length ? <Panel title="Assessors" aside={<UsersFilled className="size-5 text-label-3" />}><Facts items={c.assessors.map((a): [string, string] => [a.role === "chair" ? "Chair" : "Writer", a.name])} /></Panel> : null}
+      {c.assessors.length ? (
+        <Panel title="Assessors" aside={<UsersFilled className="size-5 text-label-3" />}>
+          <Facts items={c.assessors.map((a): [string, string] => [a.role === "chair" ? "Chair" : "Writer", a.name])} />
+          {c.stage === "assessment" && holds("assign") ? (
+            <details className="mt-4 border-t border-separator pt-4">
+              <summary className="inline-flex min-h-9 cursor-pointer items-center text-[14px] font-medium text-accent-text">Change the assessors</summary>
+              <StepForm name="reassign" values={{ case: c.id }} className="mt-3 space-y-4">
+                <p className="text-[14px] leading-[20px] text-label-2">Swap the chair and writer, or replace one or both. Someone you replace loses their ratings and notes on this case; anyone new gets a task to rate the portfolio. You can change them until both are ready for the interview.</p>
+                <div className="grid gap-4 sm:grid-cols-2">{(["chair", "writer"] as const).map((r) => <Field key={r} label={r === "chair" ? "Chair" : "Writer"}><Select name={r} required defaultValue={c.assessors.find((a) => a.role === r)?.id ?? ""}><option value="" disabled>Choose</option>{eligible.map((p) => <option key={p.user_id} value={p.user_id}>{p.name} · {p.load} of {p.capacity}</option>)}</Select></Field>)}</div>
+                <Field label="Why they're changing" hint="Kept on the case record."><Textarea name="note" rows={2} required /></Field>
+                <Submit variant="neutral" confirm="Change the assessors? Anyone replaced loses their ratings and notes on this case.">Change the assessors</Submit>
+              </StepForm>
+            </details>
+          ) : null}
+        </Panel>
+      ) : null}
       <ChecklistRead c={c} />
     </div>
   );
