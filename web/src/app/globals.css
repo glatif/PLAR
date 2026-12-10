@@ -216,6 +216,43 @@
   }
 
   /* Soft tangerine glow used behind hero areas */
+  /* Home hero: a warm, slow-moving wash in the palette, fading into the page below. */
+  .hero-gradient {
+    overflow: hidden;
+    background:
+      radial-gradient(55% 60% at 12% 8%, rgba(255, 211, 170, 0.85) 0%, transparent 62%),
+      radial-gradient(48% 55% at 90% 12%, rgba(245, 118, 26, 0.30) 0%, transparent 66%),
+      radial-gradient(60% 50% at 52% 58%, rgba(255, 235, 214, 0.95) 0%, transparent 70%),
+      radial-gradient(38% 42% at 78% 70%, rgba(194, 85, 10, 0.12) 0%, transparent 70%),
+      linear-gradient(180deg, #fff3e6 0%, #fff7ef 45%, var(--canvas) 100%);
+    mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
+  }
+  .hero-gradient::before,
+  .hero-gradient::after {
+    content: "";
+    position: absolute;
+    border-radius: 9999px;
+    filter: blur(70px);
+    will-change: transform;
+  }
+  .hero-gradient::before {
+    width: 46vw; height: 46vw; max-width: 640px; max-height: 640px;
+    left: -8vw; top: 8%;
+    background: radial-gradient(circle, rgba(255, 180, 116, 0.55), transparent 68%);
+    animation: hero-drift-a 26s ease-in-out infinite alternate;
+  }
+  .hero-gradient::after {
+    width: 40vw; height: 40vw; max-width: 560px; max-height: 560px;
+    right: -6vw; top: 22%;
+    background: radial-gradient(circle, rgba(245, 118, 26, 0.32), transparent 68%);
+    animation: hero-drift-b 32s ease-in-out infinite alternate;
+  }
+  @keyframes hero-drift-a { to { transform: translate3d(9vw, 6vh, 0) scale(1.08); } }
+  @keyframes hero-drift-b { to { transform: translate3d(-8vw, -5vh, 0) scale(1.1); } }
+  @media (prefers-reduced-motion: reduce) {
+    .hero-gradient::before, .hero-gradient::after { animation: none; }
+  }
+
   .hero-glow {
     background:
       radial-gradient(55% 50% at 88% 0%, var(--glow-a) 0%, transparent 70%),

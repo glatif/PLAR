@@ -1,11 +1,9 @@
-import { ArrowRight, ScanFace, ShieldCheck } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { SiteHeader } from "@/components/site/site-header";
 import { SiteFooter } from "@/components/site/site-footer";
-import { HeroPreview } from "@/components/site/hero-preview";
 import { ButtonLink } from "@/components/ui/button";
 import { AiSparkle, CheckCircleFilled } from "@/components/ui/filled-icons";
 import { commitments, journey, roles } from "@/lib/content";
-import { labEnabled } from "@/lib/verification/storage";
 
 function SectionHeading({ kicker, title, intro }: { kicker: string; title: string; intro?: string }) {
   return (
@@ -19,69 +17,53 @@ function SectionHeading({ kicker, title, intro }: { kicker: string; title: strin
   );
 }
 
-/** Quick ways into the identity-verification lab, for testing. Shown only where the lab is switched on. */
-function LabShortcuts() {
-  return (
-    <div className="mt-8 max-w-xl rounded-lg bg-surface p-4 shadow-1 sm:p-5">
-      <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-accent-text">Verification lab · testing</p>
-      <p className="mt-1 text-[14px] leading-[20px] text-label-2">Try the photo and ID check, then review the results.</p>
-      <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
-        <ButtonLink href="/verify" variant="secondary" className="w-full">
-          <ScanFace aria-hidden className="size-4" />
-          Verify identity
-        </ButtonLink>
-        <ButtonLink href="/testing" variant="neutral" className="w-full">
-          <ShieldCheck aria-hidden className="size-4" />
-          Identity checks
-        </ButtonLink>
-      </div>
-    </div>
-  );
-}
-
 export default function HomePage() {
   return (
     <>
-      <div className="hero-glow pointer-events-none absolute inset-x-0 top-0 -z-10 h-[820px]" aria-hidden />
+      <div className="hero-gradient pointer-events-none absolute inset-x-0 top-0 -z-10 h-[960px] sm:h-[900px]" aria-hidden />
       <SiteHeader />
 
       <main id="main" className="flex-1">
-        {/* Hero */}
-        <section className="mx-auto grid max-w-6xl items-center gap-14 px-4 pb-24 pt-16 sm:px-6 lg:grid-cols-[1.05fr_1fr] lg:pt-24">
-          <div>
-            <p className="inline-flex items-center gap-2 rounded-full bg-accent-soft px-3 py-1.5 text-[13px] font-medium text-accent-ink">
-              <span className="size-1.5 rounded-full bg-brand" aria-hidden />
-              TRU Open Learning · Prior Learning Assessment &amp; Recognition
-            </p>
-            <h1 className="text-balance mt-6 font-serif text-[44px] font-semibold leading-[48px] tracking-[-0.03em] sm:text-[64px] sm:leading-[68px]">
-              Prior learning, recognised <em className="font-medium text-accent-text">with care.</em>
-            </h1>
-            <p className="mt-6 max-w-xl text-[19px] leading-[30px] text-label-2">
-              One secure home for the Competency-based Portfolio journey, from a student&rsquo;s first readiness check to
-              credit on their transcript. AI handles the repetitive work. People make every decision.
-            </p>
-            <div className="mt-9 flex flex-wrap gap-3">
-              <ButtonLink href="/sign-in" size="lg">
-                Sign in <ArrowRight aria-hidden className="size-4" />
-              </ButtonLink>
-              <ButtonLink href="/request" size="lg" variant="secondary">
-                Start a PLAR request
-              </ButtonLink>
-              <ButtonLink href="/#journey" size="lg" variant="neutral">
-                See how it works
-              </ButtonLink>
-            </div>
-            <ul className="mt-10 flex flex-wrap gap-x-6 gap-y-2 text-[14px] text-label-2">
-              {["People decide", "Never used to train AI", "WCAG 2.2 AA"].map((item) => (
-                <li key={item} className="inline-flex items-center gap-2">
-                  <CheckCircleFilled className="size-4 text-accent" />
-                  {item}
-                </li>
-              ))}
-            </ul>
-            {labEnabled() ? <LabShortcuts /> : null}
+        {/* Hero: for students. What PLAR is, what it asks of them, and where to start. */}
+        <section aria-labelledby="hero-title" className="mx-auto max-w-6xl px-4 pb-24 pt-16 text-center sm:px-6 sm:pt-24 lg:pb-32">
+          <p className="flex items-center justify-center gap-3 text-[12px] font-semibold uppercase leading-[20px] tracking-[0.16em] text-accent-text sm:text-[12.5px]">
+            <span aria-hidden className="hidden h-px w-10 bg-tangerine-300 sm:block" />
+            <span>Thompson Rivers University<span className="hidden sm:inline"> · </span><span className="block sm:inline">Open Learning</span></span>
+            <span aria-hidden className="hidden h-px w-10 bg-tangerine-300 sm:block" />
+          </p>
+          <h1 id="hero-title" className="text-balance mx-auto mt-7 max-w-4xl font-serif text-[38px] font-semibold leading-[44px] tracking-[-0.028em] sm:text-[64px] sm:leading-[70px]">
+            Your experience already counts toward your degree.
+          </h1>
+          <p className="text-balance mx-auto mt-7 max-w-2xl text-[18px] leading-[29px] text-label-2 sm:text-[19.5px] sm:leading-[31px]">
+            Prior Learning Assessment and Recognition (PLAR) awards university credit for learning gained through work,
+            volunteering and life. Tell us what you would like credit for, and a PLAR advisor will guide you from your
+            first question to the credit on your transcript.
+          </p>
+          <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <ButtonLink href="/request" size="lg" className="w-full sm:w-auto">
+              Start your PLAR request <ArrowRight aria-hidden className="size-4" />
+            </ButtonLink>
+            <ButtonLink href="/sign-in" size="lg" variant="neutral" className="w-full sm:w-auto">
+              Sign in
+            </ButtonLink>
           </div>
-          <HeroPreview />
+          <p className="mt-4 text-[14px] text-label-2">It takes about five minutes, and you don&rsquo;t need an account to begin.</p>
+
+          <dl className="glass mx-auto mt-16 grid max-w-4xl overflow-hidden rounded-xl text-left sm:grid-cols-3">
+            {[
+              ["Credit for learning", "Assessed on what you have learned, not on the years you have worked."],
+              ["An advisor at every step", "One PLAR advisor guides your portfolio and answers your questions."],
+              ["Online, around your life", "Prepare your portfolio online, alongside work and family."],
+            ].map(([term, detail], i) => (
+              <div key={term} className={`px-6 py-6 sm:px-7 sm:py-7 ${i ? "border-t border-separator sm:border-l sm:border-t-0" : ""}`}>
+                <dt className="flex items-center gap-2.5 font-serif text-[18px] font-semibold leading-[24px]">
+                  <span aria-hidden className="font-sans text-[12px] font-semibold tabular-nums text-accent-text">0{i + 1}</span>
+                  {term}
+                </dt>
+                <dd className="mt-2 text-[14.5px] leading-[22px] text-label-2">{detail}</dd>
+              </div>
+            ))}
+          </dl>
         </section>
 
         {/* Journey */}
