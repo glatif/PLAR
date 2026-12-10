@@ -21,7 +21,7 @@ The platform has six roles. Advisors also book interviews (there is no separate 
 | Kai Thompson | `writer@demo.test` | Assessor | The other half of several pairs |
 | Lee Chen | `manager@demo.test` | PLAR Manager | Every case, approvals, assigning, reports, workload, insights |
 | Pat Okafor | `director@demo.test` | PLAR Director | Every case, decisions, concerns and an appeal, insights |
-| Robin Admin | `admin@demo.test` | Admin | People, roles, case status, AI settings and activity, workflow |
+| Ghazanfar Latif | `glatif@tru.ca` | Admin | People, roles, case status, AI settings and activity, workflow |
 
 52 synthetic cases over three months. Other people in them can't sign in. Dates are relative to the day the seed was loaded. Signed in as Alex, **Fill with the case study** adds the sample answers and portfolio; the files to upload by hand are in `case-study/files/1-student`.
 

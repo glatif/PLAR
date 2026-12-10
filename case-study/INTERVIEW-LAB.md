@@ -4,7 +4,7 @@ A practice interview of 2 to 30 minutes with a live AI voice, full screen and on
 
 ## Before you use the lab
 
-- **Who:** admins only. Sign in as **Robin Admin** (password `demo1234`) and open **Interview lab** in the sidebar.
+- **Who:** admins only. Sign in as **Ghazanfar Latif**, the admin (glatif@tru.ca, password `demo1234`) and open **Interview lab** in the sidebar.
 - **Where:** https://plar.airl.ca or http://localhost:3100. Chrome or Edge on a computer works best. Safari works; Firefox may record the interviewer's voice only.
 - **You need:** a camera and a microphone, and **headphones** if you can (without them, the interviewer can hear itself through your speakers). Your browser asks to use the camera and microphone the first time. Without a camera, the call runs audio only.
 - **A resume:** a Word (.docx), PDF or text file with selectable text, up to 20 MB, or the **Use Alex Morgan's resume** button. Alex's resume, and the rest of the case-study files, can also be downloaded from Admin → **Testing**.

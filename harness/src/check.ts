@@ -11,8 +11,10 @@ const TABLES = [
   "profiles", "role_assignments", "programs", "cases", "case_assessors", "case_events", "tasks", "interviews", "admin_events", "courses", "criteria", "case_courses",
   "plan_courses", "questionnaire_questions", "questionnaire_responses", "documents", "document_versions", "feedback_rounds", "feedback_comments", "standard_comments",
   "checklist_items", "messages", "extensions", "case_decisions", "assessor_profiles", "rating_sheets", "ratings", "interview_questions", "interview_notes", "final_ratings",
-  "case_awards", "reports", "concerns", "ai_settings", "ai_runs", "workflow_settings",
+  "case_awards", "reports", "concerns", "ai_settings", "ai_runs", "workflow_settings", "program_advisors", "plar_requests", "program_courses",
 ] as const;
+/** What the public request form needs before anyone signs in (2026-12-09): the program and course lists. */
+const PUBLIC_TABLES: readonly string[] = ["programs", "courses", "program_courses"];
 
 function client(target: Target): SupabaseClient {
   return createClient(target.url, target.publishableKey, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -42,13 +44,19 @@ async function main() {
   });
 
   report.section("Signed-out visitors");
-  await report.check(`cannot read any of the ${TABLES.length} tables`, async () => {
+  await report.check(`cannot read any of the other ${TABLES.length - PUBLIC_TABLES.length} tables`, async () => {
     const leaks: string[] = [];
-    for (const table of TABLES) {
+    for (const table of TABLES.filter((t) => !PUBLIC_TABLES.includes(t))) {
       const { data, error } = await client(target).from(table).select("*").limit(1);
       if (error?.code !== PERMISSION_DENIED) leaks.push(`${table} (${error ? error.code : `${data?.length ?? 0} rows`})`);
     }
     assert(!leaks.length, `not denied: ${leaks.join(", ")}`);
+  });
+  await report.check("can read the program and course lists, for the request form", async () => {
+    for (const table of PUBLIC_TABLES) {
+      const { data, error } = await client(target).from(table).select("*").limit(1);
+      assert(!error && (data?.length ?? 0) > 0, `${table}: ${error ? error.code : "empty"}`);
+    }
   });
   await report.check("cannot reach the private schema", async () => {
     const { error } = await client(target).schema("private").rpc("has_role", { check_role: "admin" });

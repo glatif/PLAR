@@ -18,5 +18,5 @@ export const demoUsers = {
   writer: user("writer", "writer@demo.test", "Kai Thompson", "assessor"),
   manager: user("manager", "manager@demo.test", "Lee Chen", "manager"),
   director: user("director", "director@demo.test", "Pat Okafor", "director"),
-  admin: user("admin", "admin@demo.test", "Robin Admin", "admin"),
+  admin: user("admin", "glatif@tru.ca", "Ghazanfar Latif", "admin"),
 } satisfies Record<string, DemoUser>;

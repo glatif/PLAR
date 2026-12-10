@@ -32,8 +32,9 @@ def person(key, email, name, role, login=False, pid=None):
     people.append(dict(key=key, id=pid or uid("person", key), email=email, name=name, role=role, can_sign_in=login)); return people[-1]["id"]
 P = {}
 for i, (k, e, n, r) in enumerate([("student", "student", "Alex Morgan", "student"), ("advisor", "advisor", "Sam Patel", "advisor"), ("jordan", "assessor", "Jordan Rivera", "assessor"), ("kai", "writer", "Kai Thompson", "assessor"),
-                                  ("manager", "manager", "Lee Chen", "manager"), ("director", "director", "Pat Okafor", "director"), ("admin", "admin", "Robin Admin", "admin"), ("advisor2", "advisor2", "Maria Laurent", "advisor")], 1):
-    P[k] = person(k, f"{e}@demo.test", n, r, True, f"00000000-0000-4000-8000-00000000000{i}")
+                                  ("manager", "manager", "Lee Chen", "manager"), ("director", "director", "Pat Okafor", "director"), ("admin", "glatif@tru.ca", "Ghazanfar Latif", "admin"), ("advisor2", "advisor2", "Maria Laurent", "advisor")], 1):
+    # The admin was renamed on the server (2026-12-09), so the seed uses the same name and email.
+    P[k] = person(k, e if "@" in e else f"{e}@demo.test", n, r, True, f"00000000-0000-4000-8000-00000000000{i}")
 for k, n in [("adv3", "Devon Price"), ("adv4", "Amira Saleh")]: P[k] = person(k, f"{k}@staff.demo.test", n, "advisor")
 for k, n in [("as3", "Morgan Ellis"), ("as4", "Tess Nakamura"), ("as5", "Rowan Achebe"), ("as6", "Linnea Strand"), ("as7", "Callan Mehta"), ("as8", "Odette Fournier")]: P[k] = person(k, f"{k}@staff.demo.test", n, "assessor")
 NAME = {p["id"]: p["name"] for p in people}
@@ -370,7 +371,7 @@ delete from public.cases;
 delete from public.case_snapshots where built_in; -- the starting point is made again below; snapshots an admin saved stay
 delete from public.plar_requests; -- requests point at programs
 delete from public.programs;
-delete from auth.users where email like '%demo.test';
+delete from auth.users where email like '%demo.test' or id = '00000000-0000-4000-8000-000000000007'; -- every demo account, and the demo admin (glatif@tru.ca)
 delete from public.standard_comments;
 delete from public.questionnaire_questions;
 delete from public.criteria;

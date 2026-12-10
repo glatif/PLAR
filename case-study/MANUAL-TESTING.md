@@ -8,7 +8,7 @@ A complete manual test: Alex Morgan's case from the first request to credit on t
 - **Password for every account:** `demo1234`. On `/sign-in`, click a name under **Demo accounts**, or use **Sign in with Microsoft** and pick one.
 - **Several roles at once:** a browser shares one sign-in across its windows, and incognito windows share one between them. Use a normal window, an incognito window and a second browser (Safari, Firefox), or sign out and back in. The role you're signed in as is shown at the top right.
 - **AI is real:** each AI button costs about 1 to 5 US cents and takes 10 to 40 seconds. About $9 is left this month.
-- **Files to upload:** sign in as Robin Admin and open **Testing**: every case-study file downloads from there, one by one or as one zip (one file for each portfolio part: cover letter, resume, two Demonstration of Learning files, two evidence files and a reference letter; plus the university's course outlines, Program Plan and Degree Works audit). They're also in `case-study/files/`.
+- **Files to upload:** sign in as Ghazanfar Latif (the admin) and open **Testing**: every case-study file downloads from there, one by one or as one zip (one file for each portfolio part: cover letter, resume, two Demonstration of Learning files, two evidence files and a reference letter; plus the university's course outlines, Program Plan and Degree Works audit). They're also in `case-study/files/`.
 - **Start Alex again:** Admin → **Testing** → **Start again from the beginning**. It puts Alex's case back as it starts, at any stage, files included. **Save snapshot** first if you want to come back to where you are.
 - **Undo everything:** `server/plar-api.sh seed` from the project folder (about 30 seconds). It resets all demo data. People an admin added, and snapshots an admin saved, stay.
 
@@ -21,7 +21,7 @@ A complete manual test: Alex Morgan's case from the first request to credit on t
 | Kai Thompson | writer@demo.test | Assessor |
 | Lee Chen | manager@demo.test | PLAR Manager |
 | Pat Okafor | director@demo.test | PLAR Director |
-| Robin Admin | admin@demo.test | Admin |
+| Ghazanfar Latif | glatif@tru.ca | Admin |
 
 Alex's case is **PLAR-2026-101**: credit for COMP 2681 (lower level) and COMP 3541 (upper level). It starts at the credit-room check.
 
@@ -173,14 +173,14 @@ Sign in as the person in the first column and paste the address.
 |---|---|---|
 | Maria Laurent | `/workspace/advisor/cases/PLAR-2026-101` | Not found (not her student) |
 | Jordan, before he's assigned | `/workspace/assessor/cases/PLAR-2026-101` | Not found |
-| Robin Admin | `/workspace/admin/cases`, then `/workspace/admin/cases/PLAR-2026-101` | A status list only; the case itself is not found |
+| Ghazanfar Latif (admin) | `/workspace/admin/cases`, then `/workspace/admin/cases/PLAR-2026-101` | A status list only; the case itself is not found |
 | Alex | `/workspace/manager` | Sent back to the student workspace |
 | Alex, mid-feedback | **Feedback** | No comments until they're released |
 | Sam, before release | Case → **Report and credit** | Report yes, award no |
 | Signed out | any `/workspace/...` address | Sent to sign-in |
 | Another advisor | a portfolio file link copied from Alex's case | Not found |
 
-## Part D. Admin · Robin Admin
+## Part D. Admin · Ghazanfar Latif
 
 1. **People:** add a person (an `@example.test` email), give roles, promote, reset the password, deactivate (they can't sign in), reactivate, then delete them. Every change shows in the activity list.
 2. **Roles & access:** what each role does and sees.

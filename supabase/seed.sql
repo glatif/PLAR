@@ -6,7 +6,7 @@ delete from public.cases;
 delete from public.case_snapshots where built_in; -- the starting point is made again below; snapshots an admin saved stay
 delete from public.plar_requests; -- requests point at programs
 delete from public.programs;
-delete from auth.users where email like '%demo.test';
+delete from auth.users where email like '%demo.test' or id = '00000000-0000-4000-8000-000000000007'; -- every demo account, and the demo admin (glatif@tru.ca)
 delete from public.standard_comments;
 delete from public.questionnaire_questions;
 delete from public.criteria;
@@ -31,7 +31,7 @@ insert into demo_people (key, id, email, name, role, can_sign_in) values
 ('kai', '00000000-0000-4000-8000-000000000004', 'writer@demo.test', 'Kai Thompson', 'assessor'::public.app_role, true),
 ('manager', '00000000-0000-4000-8000-000000000005', 'manager@demo.test', 'Lee Chen', 'manager'::public.app_role, true),
 ('director', '00000000-0000-4000-8000-000000000006', 'director@demo.test', 'Pat Okafor', 'director'::public.app_role, true),
-('admin', '00000000-0000-4000-8000-000000000007', 'admin@demo.test', 'Robin Admin', 'admin'::public.app_role, true),
+('admin', '00000000-0000-4000-8000-000000000007', 'glatif@tru.ca', 'Ghazanfar Latif', 'admin'::public.app_role, true),
 ('advisor2', '00000000-0000-4000-8000-000000000008', 'advisor2@demo.test', 'Maria Laurent', 'advisor'::public.app_role, true),
 ('adv3', '1e7508f4-bd2c-5ffa-9388-763591736a14', 'adv3@staff.demo.test', 'Devon Price', 'advisor'::public.app_role, false),
 ('adv4', 'd4f98562-6d44-5e45-9c15-69cc15acc127', 'adv4@staff.demo.test', 'Amira Saleh', 'advisor'::public.app_role, false),
