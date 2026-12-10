@@ -368,6 +368,7 @@ out.append("""-- Demo data. SYNTHETIC ONLY: every person, case, note and figure 
 set session_replication_role = origin;
 delete from public.cases;
 delete from public.case_snapshots where built_in; -- the starting point is made again below; snapshots an admin saved stay
+delete from public.plar_requests; -- requests point at programs
 delete from public.programs;
 delete from auth.users where email like '%demo.test';
 delete from public.standard_comments;
@@ -394,6 +395,17 @@ insert("public.programs", CATALOG_PROGRAMS)
 insert("public.courses", [dict(x, level=Raw(f"'{x['level']}'::public.credit_level")) for x in courses + catalog_courses])
 insert("public.criteria", criteria)
 insert("public.program_courses", PROGRAM_COURSES)
+# Which advisor looks after each program (Admin → Programs and advisors). Sam has Computing Science, for the case study.
+ALLOC = {"advisor": ["BCS", "BTECH", "BSC", "BTL"], "advisor2": ["BBA", "BREM", "BTM", "BGS"], "adv3": ["BA", "BAENGL", "BAHIST", "BAPSY"], "adv4": ["BACRIM", "BASOC", "BHS"]}
+CODES = {x["code"] for x in CATALOG_PROGRAMS}
+insert("public.program_advisors", [dict(program_id=Raw(f"(select id from public.programs where code = {q(code)})"), advisor_id=P[k]) for k, codes in ALLOC.items() for code in codes if code in CODES])
+# Two requests from the website, waiting for their advisors.
+insert("public.plar_requests", [
+    dict(full_name="Priya Nair", email="priya.nair@students.demo.test", student_number="T00812345", program_id=Raw("(select id from public.programs where code = 'BCS')"), pathway="competency", courses=[], requested_lower=9, requested_upper=6,
+         note="I've built and run the IT help desk at a community health centre for six years. Evenings are best to reach me.", advisor_id=P["advisor"], created_at=Raw("(current_date - 1 + time '19:12') at time zone 'America/Vancouver'")),
+    dict(full_name="Tomás Reyes", email="tomas.reyes@students.demo.test", student_number="T00823456", program_id=Raw("(select id from public.programs where code = 'BBA')"), pathway="competency", courses=[], requested_lower=12, requested_upper=0,
+         note="", advisor_id=P["advisor2"], created_at=Raw("(current_date - 2 + time '14:40') at time zone 'America/Vancouver'")),
+])
 insert("public.questionnaire_questions", [dict(x, level=Raw(f"'{x['level']}'::public.credit_level")) for x in questions])
 insert("public.standard_comments", [dict(section=a, body=b, uses=R.randint(0, 30)) for a, b in T.LIBRARY])
 insert("public.assessor_profiles", [dict(user_id=P[k], expertise=e, capacity=cap, availability=a, bio="Subject expert and PLAR assessor.") for k, (e, cap, a) in ASSESSORS.items()])

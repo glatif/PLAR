@@ -42,6 +42,8 @@ const steps: Record<string, { run: (db: Db, f: FormData) => Reply; done: string 
   request_extension: { done: "Request sent.", run: (db, f) => db.rpc("student_request_extension", { p_case: id(f), p_weeks: n(f, "weeks"), p_reason: s(f, "reason") }) },
   decide_extension: { done: "Saved.", run: (db, f) => db.rpc("advisor_decide_extension", { p_extension: s(f, "extension"), p_approve: s(f, "decision") === "approve" }) },
   approve: { done: "Recorded.", run: (db, f) => db.rpc("office_approve", { p_case: id(f), p_approve: s(f, "decision") === "approve", p_note: s(f, "note") }) },
+  decline_request: { done: "Declined. It stays on record.", run: (db, f) => db.rpc("advisor_decline_request", { p_request: s(f, "request"), p_reason: s(f, "reason") }) },
+  delete_request: { done: "Deleted.", run: (db, f) => db.rpc("admin_delete_request", { p_request: s(f, "request") }) },
   assign: { done: "Assessors assigned.", run: (db, f) => db.rpc("office_assign", { p_case: id(f), p_chair: s(f, "chair"), p_writer: s(f, "writer"), p_note: s(f, "note") }) },
   reassign: { done: "Assessors changed. Anyone new has a task to rate the portfolio.", run: (db, f) => db.rpc("office_reassign", { p_case: id(f), p_chair: s(f, "chair"), p_writer: s(f, "writer"), p_note: s(f, "note") }) },
   submit_ratings: { done: "Your ratings are submitted.", run: (db, f) => db.rpc("assessor_submit_ratings", { p_case: id(f) }) },
@@ -78,7 +80,7 @@ function pacific(local: string) {
 }
 
 function explain(error: { code?: string; message: string }) {
-  const own = ["22023", "23505", "42501", "55000", "P0002"].includes(error.code ?? "") && !/permission denied|row-level security|duplicate key/.test(error.message);
+  const own = ["22023", "23505", "42501", "54000", "55000", "P0002"].includes(error.code ?? "") && !/permission denied|row-level security|duplicate key/.test(error.message);
   return own ? error.message : "That didn't work. Reload the page and try again.";
 }
 
@@ -197,14 +199,39 @@ export async function saveWorkflow(_p: StepState, f: FormData): Promise<StepStat
 }
 
 // --- advisors add students ----------------------------------------------------
-export async function addStudent(_p: StepState, f: FormData): Promise<StepState> {
+/** A temporary password the student replaces at first sign-in: three groups of four, no look-alike characters. */
+function temporaryPassword() {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
-  const password = Array.from({ length: 3 }, () => Array.from({ length: 4 }, () => chars[randomInt(chars.length)]).join("")).join("-");
+  return Array.from({ length: 3 }, () => Array.from({ length: 4 }, () => chars[randomInt(chars.length)]).join("")).join("-");
+}
+
+export async function addStudent(_p: StepState, f: FormData): Promise<StepState> {
+  const password = temporaryPassword();
   const db = await createClient();
   const { error } = await db.rpc("advisor_add_student", { p_email: s(f, "email"), p_full_name: s(f, "name"), p_password: password, p_program: s(f, "program"), p_pathway: s(f, "pathway"), p_courses: all(f, "courses"), p_lower: n(f, "lower"), p_upper: n(f, "upper") });
   if (error) return { error: explain(error) };
   refresh();
   return { ok: true, message: s(f, "email").toLowerCase(), password };
+}
+
+/** A request from the website: the advisor (after any corrections) creates the account and opens the case. */
+export async function acceptRequest(_p: StepState, f: FormData): Promise<StepState> {
+  const password = temporaryPassword();
+  const db = await createClient();
+  const { error } = await db.rpc("advisor_accept_request", { p_request: s(f, "request"), p_email: s(f, "email"), p_full_name: s(f, "name"), p_student_number: s(f, "student_number"), p_password: password, p_program: s(f, "program"), p_pathway: s(f, "pathway"), p_courses: all(f, "courses"), p_lower: n(f, "lower"), p_upper: n(f, "upper") });
+  if (error) return { error: explain(error) };
+  // No refresh here: the request would leave the list and take the window (and the password) with it.
+  // The window refreshes the page when it closes.
+  return { ok: true, message: s(f, "email").toLowerCase(), password };
+}
+
+/** Admins: which advisor looks after a program (empty: none). */
+export async function setProgramAdvisor(program: string, advisor: string | null): Promise<StepState> {
+  const db = await createClient();
+  const { error } = await db.rpc("admin_set_program_advisor", { p_program: program, p_advisor: advisor });
+  if (error) return { error: explain(error) };
+  refresh();
+  return { ok: true };
 }
 
 // --- case study samples (only for the demo student's own case) -----------------

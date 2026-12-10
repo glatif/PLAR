@@ -4,6 +4,7 @@
 set session_replication_role = origin;
 delete from public.cases;
 delete from public.case_snapshots where built_in; -- the starting point is made again below; snapshots an admin saved stay
+delete from public.plar_requests; -- requests point at programs
 delete from public.programs;
 delete from auth.users where email like '%demo.test';
 delete from public.standard_comments;
@@ -1623,6 +1624,25 @@ insert into public.program_courses (program_id, course_id) values
 ((select id from public.programs where code = 'BSC'), 'd682b237-afd8-5709-b35b-56c3f8923efa'),
 ((select id from public.programs where code = 'BSC'), 'b9dafa22-0d9a-59f2-863c-2e507114fe93'),
 ((select id from public.programs where code = 'BSC'), '2ce37346-6381-5276-9a34-99d682a8d46d');
+insert into public.program_advisors (program_id, advisor_id) values
+((select id from public.programs where code = 'BCS'), '00000000-0000-4000-8000-000000000002'),
+((select id from public.programs where code = 'BTECH'), '00000000-0000-4000-8000-000000000002'),
+((select id from public.programs where code = 'BSC'), '00000000-0000-4000-8000-000000000002'),
+((select id from public.programs where code = 'BTL'), '00000000-0000-4000-8000-000000000002'),
+((select id from public.programs where code = 'BBA'), '00000000-0000-4000-8000-000000000008'),
+((select id from public.programs where code = 'BREM'), '00000000-0000-4000-8000-000000000008'),
+((select id from public.programs where code = 'BTM'), '00000000-0000-4000-8000-000000000008'),
+((select id from public.programs where code = 'BGS'), '00000000-0000-4000-8000-000000000008'),
+((select id from public.programs where code = 'BA'), '1e7508f4-bd2c-5ffa-9388-763591736a14'),
+((select id from public.programs where code = 'BAENGL'), '1e7508f4-bd2c-5ffa-9388-763591736a14'),
+((select id from public.programs where code = 'BAHIST'), '1e7508f4-bd2c-5ffa-9388-763591736a14'),
+((select id from public.programs where code = 'BAPSY'), '1e7508f4-bd2c-5ffa-9388-763591736a14'),
+((select id from public.programs where code = 'BACRIM'), 'd4f98562-6d44-5e45-9c15-69cc15acc127'),
+((select id from public.programs where code = 'BASOC'), 'd4f98562-6d44-5e45-9c15-69cc15acc127'),
+((select id from public.programs where code = 'BHS'), 'd4f98562-6d44-5e45-9c15-69cc15acc127');
+insert into public.plar_requests (full_name, email, student_number, program_id, pathway, courses, requested_lower, requested_upper, note, advisor_id, created_at) values
+('Priya Nair', 'priya.nair@students.demo.test', 'T00812345', (select id from public.programs where code = 'BCS'), 'competency', '{}'::text[], 9, 6, 'I''ve built and run the IT help desk at a community health centre for six years. Evenings are best to reach me.', '00000000-0000-4000-8000-000000000002', (current_date - 1 + time '19:12') at time zone 'America/Vancouver'),
+('Tomás Reyes', 'tomas.reyes@students.demo.test', 'T00823456', (select id from public.programs where code = 'BBA'), 'competency', '{}'::text[], 12, 0, '', '00000000-0000-4000-8000-000000000008', (current_date - 2 + time '14:40') at time zone 'America/Vancouver');
 insert into public.questionnaire_questions (position, criterion_code, level, body) values
 (1, 'C1', 'lower'::public.credit_level, 'Can you explain a task so that someone new can do it?'),
 (2, 'C1', 'lower'::public.credit_level, 'Have you written instructions or reports other people used?'),

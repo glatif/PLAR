@@ -64,6 +64,9 @@ export default function HomePage() {
               <ButtonLink href="/sign-in" size="lg">
                 Sign in <ArrowRight aria-hidden className="size-4" />
               </ButtonLink>
+              <ButtonLink href="/request" size="lg" variant="secondary">
+                Start a PLAR request
+              </ButtonLink>
               <ButtonLink href="/#journey" size="lg" variant="neutral">
                 See how it works
               </ButtonLink>

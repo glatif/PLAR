@@ -38,7 +38,7 @@ create temp table before (n int, updated timestamptz);
 insert into before select pg_temp.rows(pg_temp.c('demo')), (select updated_at from public.cases where id = pg_temp.c('demo'));
 
 select is((select count(*)::int from information_schema.columns col join information_schema.tables t using (table_schema, table_name)
-  where col.table_schema = 'public' and col.column_name = 'case_id' and t.table_type = 'BASE TABLE' and col.table_name <> 'case_snapshots'
+  where col.table_schema = 'public' and col.column_name = 'case_id' and t.table_type = 'BASE TABLE' and col.table_name not in ('case_snapshots', 'plar_requests') -- a request comes before its case
     and col.table_name <> all (private.case_tables())), 0, 'every table with a case belongs to a snapshot');
 
 set local role authenticated;

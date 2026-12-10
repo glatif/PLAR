@@ -4,7 +4,8 @@ import { CalendarFilled, CheckCircleFilled, VideoFilled } from "@/components/ui/
 import { AiPanel } from "@/components/flow/ai-panel";
 import { CaseList } from "@/components/flow/case-list";
 import { Field, Input, Select, StepForm, Submit, Textarea } from "@/components/flow/form";
-import { AddStudent } from "@/components/flow/new-password";
+import { AddStudent, ReviewRequest } from "@/components/flow/new-password";
+import { loadRequests } from "@/lib/flow/requests";
 import { loadCatalog } from "@/lib/flow/catalog";
 import { Empty, Facts, Note, PageHeader, Panel, RowLink, StageBadge } from "@/components/flow/ui";
 import { ChecklistRead, CommentCard, FeedbackHistory, RatingTable, ReportText, cells, ratingHead, type Ctx } from "@/components/flow/views/shared";
@@ -22,12 +23,29 @@ const base = "/workspace/advisor";
 
 export async function CaseloadPage({ viewer }: { viewer: Viewer }) {
   const db = await createClient();
-  const [cases, catalog] = await Promise.all([listCases(db), loadCatalog(db)]);
+  const [cases, catalog, requests] = await Promise.all([listCases(db), loadCatalog(db), loadRequests(db, "new")]);
   const mine = cases.filter((c) => c.advisorId === viewer.id);
   const free = cases.filter((c) => !c.advisorId && c.stage !== "closed");
+  // Oldest first: whoever asked first hears first.
+  const waiting = [...requests].reverse();
   return (
     <div className="space-y-6">
       <PageHeader eyebrow="Advisor · Caseload" title="Your caseload" lead="Every student you advise, from the first question to the credit being recorded."><AddStudent advisor={viewer.name} {...catalog} /></PageHeader>
+      {waiting.length ? (
+        <section id="requests" className="card scroll-mt-24 overflow-hidden shadow-[inset_0_0_0_1.5px_var(--color-tangerine-200),var(--elev-1)]" aria-label="New requests">
+          <h2 className="flex items-center justify-between border-b border-separator px-5 py-4 text-[17px] font-semibold sm:px-6">New requests from the website<span className="text-[13px] font-normal tabular-nums text-label-2">{waiting.length}</span></h2>
+          <p className="border-b border-separator bg-surface-2 px-5 py-2.5 text-[13.5px] text-label-2 sm:px-6">Students who asked through the request page. Review each one, then create their account and send the welcome email.</p>
+          <ul>{waiting.map((r) => (
+            <li key={r.id} className="flex flex-wrap items-center gap-3 border-b border-separator px-5 py-3.5 last:border-b-0 sm:px-6">
+              <span className="min-w-0 flex-1 basis-64">
+                <span className="flex flex-wrap items-center gap-2"><span className="text-[15px] font-semibold">{r.name}</span>{r.advisorId ? null : <Badge tone="warning">No advisor for this program yet</Badge>}</span>
+                <span className="block text-[13px] text-label-2">{r.programName} · {r.request} · sent {r.sentAt}</span>
+              </span>
+              <ReviewRequest advisor={viewer.name} request={r} {...catalog} />
+            </li>
+          ))}</ul>
+        </section>
+      ) : null}
       {free.length ? (
         <section className="card overflow-hidden" aria-label="Waiting for an advisor">
           <h2 className="border-b border-separator px-5 py-4 text-[17px] font-semibold sm:px-6">Waiting for an advisor</h2>

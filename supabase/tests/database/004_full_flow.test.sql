@@ -187,8 +187,10 @@ select is((select count(*)::int from public.admin_ai_usage() where reference = (
 -- 3. Every table: row-level security on, nothing for signed-out visitors ------
 reset role;
 select is((select count(*)::int from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity), 0, 'every table has row-level security on');
-select is((select count(*)::int from information_schema.role_table_grants where table_schema = 'public' and grantee = 'anon'), 0, 'signed-out visitors have no access to any table');
-select is((select count(*)::int from information_schema.routine_privileges where routine_schema = 'public' and grantee in ('anon', 'PUBLIC')), 0, 'signed-out visitors cannot call any function');
+-- Except what the public request form needs (2026-12-09): the program and course lists, and sending a request.
+select is((select count(*)::int from information_schema.role_table_grants where table_schema = 'public' and grantee = 'anon'
+  and not (table_name in ('programs', 'courses', 'program_courses') and privilege_type = 'SELECT')), 0, 'signed-out visitors have no access to any table');
+select is((select count(*)::int from information_schema.routine_privileges where routine_schema = 'public' and grantee in ('anon', 'PUBLIC') and routine_name <> 'submit_plar_request'), 0, 'signed-out visitors cannot call any function');
 
 select * from finish();
 rollback;

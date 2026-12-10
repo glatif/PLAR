@@ -63,7 +63,7 @@ export default function SignInPage({ searchParams }: PageProps<"/sign-in">) {
       <div className="grid w-full max-w-5xl items-start gap-6 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
         <div className="rounded-xl bg-surface p-8 shadow-3">
           <h1 className="font-serif text-[32px] font-semibold leading-[38px] tracking-[-0.022em]">Sign in</h1>
-          <p className="mt-2 text-[15px] leading-[22px] text-label-2">Students, advisors, assessors and PLAR staff all sign in here.</p>
+          <p className="mt-2 text-[15px] leading-[22px] text-label-2">Students, advisors, assessors and PLAR staff all sign in here. New to PLAR? <Link href="/request" className="font-medium text-accent-text hover:underline">Start a request</Link>.</p>
 
           <div className="mt-7">
             <Suspense>

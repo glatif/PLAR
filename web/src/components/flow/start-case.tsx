@@ -7,8 +7,8 @@ import { cn } from "@/lib/cn";
 
 type Course = { code: string; title: string; credits: number; level: string };
 export type CatalogProps = { programs: { code: string; name: string }[]; courses: Course[]; offered: Record<string, string[]> };
-export type CaseInitial = { name?: string; email?: string; program?: string; pathway?: string; courses?: string[]; lower?: number; upper?: number };
-type Props = CatalogProps & { student?: boolean; initial?: CaseInitial; emailLocked?: string };
+export type CaseInitial = { name?: string; email?: string; studentNumber?: string; program?: string; pathway?: string; courses?: string[]; lower?: number; upper?: number };
+type Props = CatalogProps & { student?: boolean; studentNumber?: boolean; initial?: CaseInitial; emailLocked?: string; self?: boolean };
 
 export function StartCase(props: CatalogProps) {
   return (
@@ -19,8 +19,11 @@ export function StartCase(props: CatalogProps) {
   );
 }
 
-/** What the credit is for. `student` also asks who the student is (advisors adding or correcting someone). */
-export function CaseFields({ programs, courses, offered, student, initial, emailLocked }: Props) {
+/**
+ * What the credit is for. `student` also asks who the student is (advisors adding or correcting someone, or the
+ * public request form, where `self` words it for the student and `studentNumber` asks for their TRU number).
+ */
+export function CaseFields({ programs, courses, offered, student, studentNumber, initial, emailLocked, self }: Props) {
   const [program, setProgram] = useState(initial?.program ?? "");
   const [pathway, setPathway] = useState(initial?.pathway ?? "competency");
   const [chosen, setChosen] = useState<string[]>(initial?.courses ?? []);
@@ -35,11 +38,12 @@ export function CaseFields({ programs, courses, offered, student, initial, email
     <>
       {student ? (
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Full name"><Input name="name" required defaultValue={initial?.name} /></Field>
-          <Field label="Email" hint={emailLocked}><Input name="email" type="email" required defaultValue={initial?.email} readOnly={Boolean(emailLocked)} className={emailLocked ? "bg-fill-1 text-label-2" : undefined} /></Field>
+          <Field label={self ? "Your full name" : "Full name"}><Input name="name" required autoComplete={self ? "name" : "off"} maxLength={120} defaultValue={initial?.name} /></Field>
+          <Field label={self ? "Your email" : "Email"} hint={emailLocked ?? (self ? "Your advisor writes to you here." : undefined)}><Input name="email" type="email" required autoComplete={self ? "email" : "off"} maxLength={254} defaultValue={initial?.email} readOnly={Boolean(emailLocked)} className={emailLocked ? "bg-fill-1 text-label-2" : undefined} /></Field>
+          {studentNumber ? <Field label="TRU student number" hint="A T followed by 8 digits, like T00123456."><Input name="student_number" required minLength={9} maxLength={12} defaultValue={initial?.studentNumber} className="uppercase" /></Field> : null}
         </div>
       ) : null}
-      <Field label="Program">
+      <Field label={self ? "Your program" : "Program"}>
         <Select name="program" required value={program} onChange={(e) => pickProgram(e.target.value)}>
           <option value="" disabled>Choose a program</option>
           {programs.map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}

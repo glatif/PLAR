@@ -11,6 +11,7 @@ import { ApprovalsPage, AssignPage, CasesPage, ConcernsPage, DecisionsPage, Offi
 import { InsightsPage } from "@/components/flow/views/insights";
 import { AdminAi, AdminAiActivity, AdminCases, AdminDocs, AdminWorkflow } from "@/components/flow/views/admin";
 import { AdminTesting } from "@/components/flow/views/testing";
+import { AdminPrograms } from "@/components/flow/views/programs";
 import { AdminInterviewLab } from "@/components/flow/views/interview-lab";
 
 // Every page inside a workspace, by role. People, Roles and Microsoft sign-in have their own files.
@@ -22,7 +23,7 @@ const pages: Record<RoleSlug, Record<string, View>> = {
   assessor: { cases: AssignmentsPage, interviews: AssessorInterviews, reports: AssessorReports },
   manager: office,
   director: office,
-  admin: { cases: AdminCases, ai: AdminAi, "ai-activity": AdminAiActivity, workflow: AdminWorkflow, docs: AdminDocs, testing: AdminTesting, interview: AdminInterviewLab },
+  admin: { programs: AdminPrograms, cases: AdminCases, ai: AdminAi, "ai-activity": AdminAiActivity, workflow: AdminWorkflow, docs: AdminDocs, testing: AdminTesting, interview: AdminInterviewLab },
 };
 
 export async function generateMetadata({ params }: PageProps<"/workspace/[role]/[section]">): Promise<Metadata> {

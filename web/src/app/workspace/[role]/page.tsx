@@ -3,13 +3,16 @@ import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { ArrowRight, ScanFace, ShieldCheck } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
-import { AiSparkle, IdCardFilled, InfoFilled, KeyFilled, UsersFilled } from "@/components/ui/filled-icons";
+import { AiSparkle, IdCardFilled, InboxFilled, InfoFilled, KeyFilled, UsersFilled } from "@/components/ui/filled-icons";
 import { labEnabled } from "@/lib/verification/storage";
 import { ActivityFeed, CaseTable, JourneyCard, StagePipeline, StatGrid, TaskList } from "@/components/app/overview";
 import { getViewer, roleLabels } from "@/lib/auth";
 import { firstName } from "@/lib/format";
 import { isRoleSlug, roleConfigs, roleSlugs } from "@/lib/roles";
 import { loadOverview } from "@/lib/workspace-data";
+import { loadRequests } from "@/lib/flow/requests";
+import { createClient } from "@/lib/supabase/server";
+
 
 export function generateStaticParams() {
   return roleSlugs.map((role) => ({ role }));
@@ -77,6 +80,8 @@ async function RoleOverview({ params }: { params: PageProps<"/workspace/[role]">
           {labEnabled() ? <VerificationShortcut /> : null}
         </div>
       ) : null}
+
+      {role === "advisor" ? <NewRequests /> : null}
 
       {data.stats.length ? <StatGrid stats={data.stats} /> : null}
 
@@ -191,6 +196,30 @@ function PeopleShortcut() {
           <ArrowRight aria-hidden className="size-4" />
         </ButtonLink>
       </div>
+    </section>
+  );
+}
+
+/** Advisor only: requests from the website waiting for them (or for any advisor). */
+async function NewRequests() {
+  const list = [...(await loadRequests(await createClient(), "new"))].reverse();
+  if (!list.length) return null;
+  return (
+    <section aria-labelledby="new-requests" className="card overflow-hidden shadow-[inset_0_0_0_1.5px_var(--color-tangerine-200),var(--elev-1)]">
+      <div className="flex flex-wrap items-center gap-4 border-b border-separator px-5 py-4 sm:px-6">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-[14px] bg-accent-subtle text-accent-ink"><InboxFilled className="size-6" /></span>
+        <div className="min-w-0 flex-1">
+          <h2 id="new-requests" className="text-[17px] font-semibold">{list.length === 1 ? "1 new request" : `${list.length} new requests`} from the website</h2>
+          <p className="text-[14px] text-label-2">Review each one, then create the account and send the welcome email.</p>
+        </div>
+        <ButtonLink href="/workspace/advisor/cases#requests" variant="secondary">Review<ArrowRight aria-hidden className="size-4" /></ButtonLink>
+      </div>
+      <ul>{list.slice(0, 5).map((r) => (
+        <li key={r.id} className="border-b border-separator px-5 py-3 last:border-b-0 sm:px-6">
+          <span className="block text-[15px] font-medium">{r.name}</span>
+          <span className="block text-[13px] text-label-2">{r.programName} · {r.request} · sent {r.sentAt}</span>
+        </li>
+      ))}</ul>
     </section>
   );
 }

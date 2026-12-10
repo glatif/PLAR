@@ -1455,6 +1455,48 @@ export type Database = {
         }
         Relationships: []
       }
+      plar_requests: {
+        Row: {
+          advisor_id: string | null
+          case_id: string | null
+          courses: string[]
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          decline_reason: string | null
+          email: string
+          full_name: string
+          id: string
+          note: string
+          pathway: string
+          program_id: string
+          requested_lower: number
+          requested_upper: number
+          status: string
+          student_number: string
+        }
+        Insert: never
+        Update: never
+        Relationships: [
+          { foreignKeyName: "plar_requests_advisor_id_fkey"; columns: ["advisor_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
+          { foreignKeyName: "plar_requests_program_id_fkey"; columns: ["program_id"]; isOneToOne: false; referencedRelation: "programs"; referencedColumns: ["id"] },
+          { foreignKeyName: "plar_requests_case_id_fkey"; columns: ["case_id"]; isOneToOne: false; referencedRelation: "cases"; referencedColumns: ["id"] },
+        ]
+      }
+      program_advisors: {
+        Row: {
+          advisor_id: string
+          program_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: never
+        Update: never
+        Relationships: [
+          { foreignKeyName: "program_advisors_advisor_id_fkey"; columns: ["advisor_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
+          { foreignKeyName: "program_advisors_program_id_fkey"; columns: ["program_id"]; isOneToOne: true; referencedRelation: "programs"; referencedColumns: ["id"] },
+        ]
+      }
       program_courses: {
         Row: {
           course_id: string
@@ -2143,6 +2185,17 @@ export type Database = {
         }
         Returns: undefined
       }
+      submit_plar_request: {
+        Args: { p_full_name: string; p_email: string; p_student_number: string; p_program: string; p_pathway: string; p_courses: string[]; p_lower: number; p_upper: number; p_note: string }
+        Returns: undefined
+      }
+      advisor_accept_request: {
+        Args: { p_request: string; p_email: string; p_full_name: string; p_student_number: string; p_password: string; p_program: string; p_pathway: string; p_courses: string[]; p_lower: number; p_upper: number }
+        Returns: string
+      }
+      advisor_decline_request: { Args: { p_request: string; p_reason: string }; Returns: undefined }
+      admin_set_program_advisor: { Args: { p_program: string; p_advisor: string | null }; Returns: undefined }
+      admin_delete_request: { Args: { p_request: string }; Returns: undefined }
       office_reassign: {
         Args: {
           p_case: string
