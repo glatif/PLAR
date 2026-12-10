@@ -27,7 +27,7 @@ export const demoAccountGroups: { label: string; accounts: DemoAccount[] }[] = [
     accounts: [
       { key: "manager", email: "manager@demo.test", name: "Lee Chen", role: "PLAR Manager", note: "Approvals and assessors", tile: "#2F7FC1" },
       { key: "director", email: "director@demo.test", name: "Pat Okafor", role: "PLAR Director", note: "Final credit decisions", tile: "#9A3F7A" },
-      { key: "admin", email: "admin@demo.test", name: "Robin Admin", role: "Admin", note: "People, roles and settings", tile: "#48484A" },
+      { key: "admin", email: "glatif@tru.ca", name: "Ghazanfar Latif", role: "Admin", note: "People, roles and settings", tile: "#48484A" },
     ],
   },
 ];
