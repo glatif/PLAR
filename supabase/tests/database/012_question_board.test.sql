@@ -2,7 +2,7 @@
 -- Run with `server/plar-api.sh test`. Everything rolls back.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(39);
+select plan(41);
 
 create temp table who (key text primary key, id uuid);
 insert into who select k, ('77777777-7777-4777-8777-0000000000' || lpad(n::text, 2, '0'))::uuid
@@ -110,6 +110,14 @@ select is((select body from public.interview_questions where id = pg_temp.q('Q c
 select pg_temp.be('manager');
 select lives_ok($$ select public.office_reopen_questions('77777777-7777-4777-8777-0000000000c1', 'Wrong question locked') $$, 'the manager reopens');
 select ok(pg_temp.stage() = 'assessment' and not pg_temp.locked('chair') and not pg_temp.locked('writer'), 'back to preparing, unlocked');
+
+-- Loading a snapshot puts questions back without undoing locks.
+select pg_temp.be('chair');
+select lives_ok($$ select public.assessor_lock_questions('77777777-7777-4777-8777-0000000000c1') $$, 'the chair locks again');
+select set_config('plar.restoring', 'on', true);
+insert into public.interview_questions (case_id, criterion_id, body) values ('77777777-7777-4777-8777-0000000000c1', pg_temp.k(1), 'Q restored');
+select set_config('plar.restoring', 'off', true);
+select is(pg_temp.locked('chair'), true, 'a question put back by a restore leaves the lock alone');
 
 select * from finish();
 rollback;
