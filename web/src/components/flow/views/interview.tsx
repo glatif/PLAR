@@ -18,7 +18,7 @@ type Act = { at: number; kind: string; detail?: string };
 
 const state: Record<string, [string, "neutral" | "info" | "warning" | "success" | "danger"]> = {
   checking: ["At the ID check", "info"], id_failed: ["ID check didn't pass", "warning"], ready: ["ID confirmed, not started", "info"],
-  in_progress: ["In progress", "info"], completed: ["Taken", "success"], interrupted: ["Closed", "neutral"],
+  in_progress: ["In progress", "info"], completed: ["Taken", "success"], interrupted: ["Cut off or closed", "warning"],
 };
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 

@@ -19,10 +19,13 @@ export type Activity = { at: number; kind: string; detail?: string };
 export type Recording = { blob: Blob; url: string; type: string };
 export type CallPhase = "idle" | "briefing" | "connecting" | "live" | "closing" | "done";
 export type CallToken = { token: string; model: string; talkSeconds: number; sessionSeconds: number };
-export type CallResult = { recording: Recording | null; lines: Line[]; talked: number; usage: Usage; progress: Progress[]; activity: Activity[]; parts: number; partsFailed: number };
+export type CallResult = { recording: Recording | null; lines: Line[]; talked: number; usage: Usage; progress: Progress[]; activity: Activity[]; parts: number; partsFailed: number;
+  /** The connection was lost and couldn't be restored (not ended by the time or the End button). */
+  interrupted: boolean };
 export type CallConfig = {
-  /** A one-use token for a new session, or to resume one with Gemini's handle. Throws with a message to show. */
-  token: (handle?: string) => Promise<CallToken>;
+  /** A one-use token for a new session, or to resume one with Gemini's handle, or (rejoin) a fresh session that carries
+   *  on the same call when there's no handle to resume from. Throws with a message to show. */
+  token: (handle?: string, rejoin?: boolean) => Promise<CallToken>;
   /** The planned questions, numbered from 1, for the interviewer's progress notes. */
   questions: Question[];
   minutes: number;
@@ -99,7 +102,8 @@ export function useLiveCall(config: CallConfig) {
   const [level, setLevel] = useState(0);
   const [recording, setRecording] = useState<Recording | null>(null);
   const [camera, setCamera] = useState(true);
-  const live = useRef<{ session?: Session; mic?: MediaStream; inCtx?: AudioContext; outCtx?: AudioContext; node?: AudioWorkletNode; sources: AudioBufferSourceNode[]; next: number; timer?: number; raf?: number; start: number; talk: number; hard: number; warned: boolean; micOff: boolean; ended: boolean; kicked: boolean; closed: boolean; handle?: string; gen: number; reconnecting: boolean; half: boolean; recDest?: MediaStreamAudioDestinationNode; rec?: MediaRecorder; chunks: Blob[]; heard?: number; loud?: number; usage: Usage; progress: Progress[]; activity: Activity[]; unlisten?: () => void; recType: string; flushed: number; parts: number; failed: number; lastFlush: number; chain: Promise<void>; nextFrame: number; still?: HTMLVideoElement }>({ nextFrame: 20, recType: "video/webm", flushed: 0, parts: 0, failed: 0, lastFlush: 0, chain: Promise.resolve(), usage: emptyUsage(), progress: [], activity: [], chunks: [], gen: 0, reconnecting: false, half: false, sources: [], next: 0, start: 0, talk: 120, hard: 150, warned: false, micOff: false, ended: false, kicked: false, closed: false });
+  const [reconnecting, setReconnecting] = useState(false);
+  const live = useRef<{ session?: Session; mic?: MediaStream; inCtx?: AudioContext; outCtx?: AudioContext; node?: AudioWorkletNode; sources: AudioBufferSourceNode[]; next: number; timer?: number; raf?: number; start: number; talk: number; hard: number; warned: boolean; micOff: boolean; ended: boolean; kicked: boolean; closed: boolean; handle?: string; gen: number; reconnecting: boolean; half: boolean; recDest?: MediaStreamAudioDestinationNode; rec?: MediaRecorder; chunks: Blob[]; heard?: number; loud?: number; usage: Usage; progress: Progress[]; activity: Activity[]; unlisten?: () => void; recType: string; flushed: number; parts: number; failed: number; lastFlush: number; chain: Promise<void>; nextFrame: number; still?: HTMLVideoElement; rejoin: boolean; rejoinReady: boolean; lost: boolean }>({ rejoin: false, rejoinReady: false, lost: false, nextFrame: 20, recType: "video/webm", flushed: 0, parts: 0, failed: 0, lastFlush: 0, chain: Promise.resolve(), usage: emptyUsage(), progress: [], activity: [], chunks: [], gen: 0, reconnecting: false, half: false, sources: [], next: 0, start: 0, talk: 120, hard: 150, warned: false, micOff: false, ended: false, kicked: false, closed: false });
   const linesRef = useRef<Line[]>([]);
   const talkedRef = useRef(0);
   useEffect(() => { linesRef.current = lines; talkedRef.current = talked; }, [lines, talked]);
@@ -136,6 +140,16 @@ export function useLiveCall(config: CallConfig) {
   const turnEnded = useRef(false);
   const take = () => { const t = turnEnded.current; turnEnded.current = false; return t; };
 
+  /** After a fresh session replaces a dropped one: it carries on rather than starting over. Like kick(), it waits for
+   *  both the session object and its set-up (they can arrive in either order). */
+  function rejoinKick() {
+    const L = live.current;
+    trace(`rejoinKick rejoin=${L.rejoin} ready=${L.rejoinReady} session=${!!L.session}`);
+    if (!L.rejoin || !L.rejoinReady || !L.session) return;
+    L.rejoin = false; L.rejoinReady = false;
+    L.session.sendRealtimeInput({ text: `[The connection dropped for a moment and the person is back. Don't welcome them again or start over. Say briefly that you lost them for a moment, then carry on from where you were.\n${standing(cfg.current.questions, L.progress)}]` });
+  }
+
   /** The interviewer opens once the session is connected and set up (the two can arrive in either order). */
   function kick() {
     const L = live.current;
@@ -146,11 +160,16 @@ export function useLiveCall(config: CallConfig) {
 
   function onMessage(m: LiveServerMessage) {
     const L = live.current, c = m.serverContent;
+    if (m.setupComplete) trace(`setupComplete start=${!!L.start} rejoin=${L.rejoin}`);
+    if (c?.outputTranscription?.text) trace("ai speaks");
     if (m.setupComplete && !L.start) {
       L.start = performance.now();
       setPhase("live");
       if (L.rec?.state === "inactive") L.rec.start(1000);
       kick();
+    } else if (m.setupComplete && L.rejoin) {
+      L.rejoinReady = true;
+      rejoinKick();
     }
     // Gemini hands out a resumption handle as it goes; a new connection carries on from it.
     if (m.sessionResumptionUpdate?.resumable && m.sessionResumptionUpdate.newHandle) L.handle = m.sessionResumptionUpdate.newHandle;
@@ -186,9 +205,10 @@ export function useLiveCall(config: CallConfig) {
   }
 
   /** Opens a Live connection (the first, or a resumed one). Old connections' events are ignored. */
-  async function connect(handle?: string) {
+  async function connect(handle?: string, rejoin = false) {
     const L = live.current;
-    const t = await cfg.current.token(handle);
+    if (process.env.NODE_ENV !== "production" && (window as { __labOffline?: boolean }).__labOffline) throw new Error("offline (test)");
+    const t = await cfg.current.token(handle, rejoin);
     L.talk = t.talkSeconds; L.hard = t.sessionSeconds;
     const gen = ++L.gen;
     const ai = new GoogleGenAI({ apiKey: t.token, httpOptions: { apiVersion: "v1alpha" } });
@@ -208,20 +228,37 @@ export function useLiveCall(config: CallConfig) {
     const L = live.current;
     if (L.ended || L.reconnecting) return;
     const used = L.start ? (performance.now() - L.start) / 1000 : 0;
-    if (!L.handle || used >= L.hard - 5) return finish();
+    if (used >= L.hard - 5) return finish();
     L.reconnecting = true;
+    setReconnecting(true);
     const old = L.session;
     L.session = undefined;
     L.gen++;
     try { old?.close(); } catch {}
-    try {
-      await connect(L.handle);
-    } catch {
-      setError("The connection dropped and couldn't be resumed.");
-      L.reconnecting = false;
-      return finish();
+    silence();
+    // Whatever the interviewer says next starts a new caption (the cut-off line never finished).
+    turnEnded.current = true;
+    if (L.activity.length < 3000) L.activity.push({ at: elapsed(), kind: "connection dropped" });
+    // Resume from Gemini's handle if there is one; otherwise (or if resuming fails twice) a fresh session that carries
+    // on. Five tries over about half a minute, while the time keeps running.
+    for (const [i, wait] of [0, 1500, 4000, 8000, 15000].entries()) {
+      if (wait) await new Promise((r) => setTimeout(r, wait));
+      if (L.ended) return;
+      if (L.start && (performance.now() - L.start) / 1000 >= L.hard - 5) break;
+      try {
+        if (L.handle && i < 2) await connect(L.handle);
+        else { L.rejoin = true; L.rejoinReady = false; await connect(undefined, true); rejoinKick(); }
+        L.reconnecting = false;
+        setReconnecting(false);
+        if (L.activity.length < 3000) L.activity.push({ at: elapsed(), kind: "connection restored" });
+        return;
+      } catch { /* try again */ }
     }
     L.reconnecting = false;
+    setReconnecting(false);
+    L.lost = (performance.now() - L.start) / 1000 < L.hard - 5;
+    if (L.lost) setError("The connection was lost and couldn't be restored.");
+    return finish();
   }
 
   async function begin() {
@@ -229,7 +266,7 @@ export function useLiveCall(config: CallConfig) {
     fullScreen(true);
     setPhase("briefing");
     const L = live.current;
-    Object.assign(L, { nextFrame: 20, still: undefined, flushed: 0, parts: 0, failed: 0, lastFlush: 0, chain: Promise.resolve(), usage: emptyUsage(), progress: [], activity: [], sources: [], chunks: [], next: 0, start: 0, warned: false, micOff: false, ended: false, kicked: false, closed: false, half: false, handle: undefined, reconnecting: false });
+    Object.assign(L, { rejoin: false, rejoinReady: false, lost: false, nextFrame: 20, still: undefined, flushed: 0, parts: 0, failed: 0, lastFlush: 0, chain: Promise.resolve(), usage: emptyUsage(), progress: [], activity: [], sources: [], chunks: [], next: 0, start: 0, warned: false, micOff: false, ended: false, kicked: false, closed: false, half: false, handle: undefined, reconnecting: false });
     try {
       // Ask for the camera and microphone first, so a refusal doesn't use up a token. No camera: audio only.
       const audio = { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 };
@@ -380,7 +417,9 @@ export function useLiveCall(config: CallConfig) {
   // Development only: lets the automated check drop the connection, to test that the call resumes.
   useEffect(() => {
     if (process.env.NODE_ENV === "production") return;
-    (window as { __labDrop?: () => void }).__labDrop = () => { try { live.current.session?.close(); } catch {} };
+    // __labDrop(true) also forgets the resume point, to test the fresh-session rejoin; __labOffline = true makes every
+    // new connection fail, to test a connection that can't be restored.
+    (window as { __labDrop?: (fresh?: boolean) => void }).__labDrop = (fresh) => { if (fresh) live.current.handle = undefined; try { live.current.session?.close(); } catch {} };
   }, []);
 
   /** Puts the camera into a video element (the briefing's preview and the call's main view). */
@@ -432,6 +471,13 @@ export function useLiveCall(config: CallConfig) {
     }, 300);
   }
 
+  /** Development only: a trace the automated checks read (window.__labTrace). */
+  function trace(t: string) {
+    if (process.env.NODE_ENV === "production") return;
+    const w = window as { __labTrace?: string[] };
+    (w.__labTrace ??= []).push(`${elapsed().toFixed(1)} ${t}`);
+  }
+
   /** Hands the recording made since the last part to the caller, in order. */
   function flush() {
     const L = live.current, upload = cfg.current.onPart;
@@ -467,13 +513,13 @@ export function useLiveCall(config: CallConfig) {
     setPhase("done");
     flush();
     await L.chain;
-    await cfg.current.onDone({ recording: r, lines: linesRef.current, talked: talkedRef.current, usage: L.usage, progress: L.progress, activity: L.activity, parts: L.parts, partsFailed: L.failed });
+    await cfg.current.onDone({ recording: r, lines: linesRef.current, talked: talkedRef.current, usage: L.usage, progress: L.progress, activity: L.activity, parts: L.parts, partsFailed: L.failed, interrupted: L.lost });
   }
 
   /** Back to the start, after a finished call. */
   function reset() { setPhase("idle"); setError(""); }
 
-  return { phase, error, setError, lines, left, talked, agreed, setAgreed, nudge, setNudge, speaking, level, recording, camera, stream, isFull, begin, go, leave, finish, reset, attachCamera };
+  return { phase, error, setError, lines, left, talked, agreed, setAgreed, nudge, setNudge, speaking, level, recording, camera, stream, isFull, reconnecting, begin, go, leave, finish, reset, attachCamera };
 }
 
 export type LiveCall = ReturnType<typeof useLiveCall>;
@@ -481,7 +527,7 @@ export type Briefing = { badge: string; title: string; intro: React.ReactNode; r
 
 /** The full-screen briefing (with the integrity notice), then the call itself. */
 export function CallOverlay({ call, minutes, briefing }: { call: LiveCall; minutes: number; briefing: Briefing }) {
-  const { phase, camera, attachCamera, level, agreed, setAgreed, error, go, leave, isFull, left, speaking, nudge, setNudge, lines, finish } = call;
+  const { phase, camera, attachCamera, level, agreed, setAgreed, error, go, leave, isFull, left, speaking, nudge, setNudge, lines, finish, reconnecting } = call;
   if (!(phase === "briefing" || phase === "connecting" || phase === "live" || phase === "closing") || typeof document === "undefined") return null;
   return createPortal(
     <div className="fixed inset-0 z-[80] overflow-y-auto bg-[#0e0e10] text-white" role="dialog" aria-modal="true" aria-label={phase === "briefing" ? "Before the interview" : "Interview call"}>
@@ -558,7 +604,12 @@ export function CallOverlay({ call, minutes, briefing }: { call: LiveCall; minut
             <p className="flex items-center justify-between px-2.5 py-1.5 text-[12px] font-medium"><span>AI interviewer</span><span className="text-white/55">{speaking ? "Speaking" : "Listening"}</span></p>
           </div>
           <div className="pointer-events-none absolute inset-x-0 top-16 flex justify-center px-4 sm:top-20" role="status" aria-live="polite">
-            {nudge ? (
+            {reconnecting ? (
+              <div className="flex max-w-md items-center gap-3 rounded-[16px] bg-[#1d1d20]/90 px-4 py-3 text-[15px] leading-[22px] shadow-[0_0_0_1px_rgba(255,178,122,0.35),0_10px_30px_rgba(0,0,0,0.5)] backdrop-blur-md" aria-label="Reconnecting">
+                <span className="size-4 shrink-0 animate-spin rounded-full border-2 border-[#ffb27a] border-r-transparent" />
+                <p><span className="font-semibold">Reconnecting…</span> <span className="text-white/80">The connection dropped. Please stay here: the interviewer will carry on in a moment.</span></p>
+              </div>
+            ) : nudge ? (
               <div className="pointer-events-auto flex max-w-md items-start gap-3 rounded-[16px] bg-[#1d1d20]/90 px-4 py-3 text-[15px] leading-[22px] shadow-[0_0_0_1px_rgba(255,178,122,0.35),0_10px_30px_rgba(0,0,0,0.5)] backdrop-blur-md" aria-label="Reminder">
                 <ShieldCheck className="mt-0.5 size-5 shrink-0 text-[#ffb27a]" />
                 <p className="flex-1"><span className="font-semibold">A quick reminder.</span> <span className="text-white/80">{nudge}</span></p>

@@ -16,7 +16,7 @@ import { cn } from "@/lib/cn";
 // integrity notice and the call with the AI interviewer, which asks the questions the assessors locked → done.
 // The recording goes up in parts while the call runs, so a dropped connection keeps what was recorded.
 
-type Step = "intro" | "starting" | "id" | "checking" | "failed" | "passed" | "explained" | "saving" | "done";
+type Step = "intro" | "starting" | "id" | "checking" | "failed" | "passed" | "explained" | "saving" | "done" | "cut";
 type Check = { passed: boolean; score: number; reasons: string[]; triesLeft: number };
 
 export function StudentInterview({ caseId, minutes, open: windowOpen, closes, resume, checks }: { caseId: string; minutes: number; open: boolean; closes: string; resume: { attempt: string; status: string; tries: number; reasons: string[] } | null; checks: InterviewChecks }) {
@@ -32,6 +32,7 @@ export function StudentInterview({ caseId, minutes, open: windowOpen, closes, re
   const [themes, setThemes] = useState<Question[]>([]);
   const [saveError, setSaveError] = useState("");
   const [enforced, setEnforced] = useState(checks.id_card);
+  const [cut, setCut] = useState<{ retry: boolean; talked: number } | null>(null);
   const last = useRef<CallResult | null>(null);
 
   const call = useLiveCall({
@@ -65,9 +66,10 @@ export function StudentInterview({ caseId, minutes, open: windowOpen, closes, re
 
   async function save(r: CallResult) {
     setStep("saving"); setSaveError("");
-    const res = await fetch("/api/interview/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ attempt, lines: r.lines, talked: r.talked, usage: r.usage, progress: r.progress, activity: r.activity, videoType: r.recording?.type ?? "", videoParts: r.parts, videoBytes: r.recording?.blob.size ?? 0 }) }).catch(() => null);
+    const res = await fetch("/api/interview/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ attempt, interrupted: r.interrupted, lines: r.lines, talked: r.talked, usage: r.usage, progress: r.progress, activity: r.activity, videoType: r.recording?.type ?? "", videoParts: r.parts, videoBytes: r.recording?.blob.size ?? 0 }) }).catch(() => null);
     const j = res ? await res.json().catch(() => ({})) : {};
     if (!res?.ok) { setSaveError(j.error ?? "Your interview couldn't be saved. Stay on this page and try again."); return; }
+    if (j.interrupted) { setCut({ retry: !!j.retry, talked: r.talked }); setStep("cut"); router.refresh(); return; }
     setStep("done");
     router.refresh();
   }
@@ -77,8 +79,10 @@ export function StudentInterview({ caseId, minutes, open: windowOpen, closes, re
     const r = await beginInterview(caseId);
     if (!r.attempt) { setError(r.error ?? "Your interview can't start right now."); setStep("intro"); return; }
     setAttempt(r.attempt);
-    // With no photos to take (the checks are off), straight on.
-    if (photos) setStep("id"); else await sendId(null, null, r.attempt);
+    setCut(null);
+    // After an early cut-off the ID check carries over; with no photos to take, straight on.
+    if (r.ready) { setEnforced(true); setStep("passed"); }
+    else if (photos) setStep("id"); else await sendId(null, null, r.attempt);
   }
 
   async function sendId(face: Blob | null, card: Blob | null, id = attempt) {
@@ -113,6 +117,18 @@ export function StudentInterview({ caseId, minutes, open: windowOpen, closes, re
   if (step === "saving") return (
     <section className="card space-y-3 p-5 sm:p-6" aria-live="polite">
       {saveError ? <><p role="alert" className="flex items-start gap-2 rounded-md bg-danger-subtle px-4 py-3 text-[14.5px] text-danger"><AlertFilled className="mt-0.5 size-4 shrink-0" />{saveError}</p><Button onClick={() => last.current && save(last.current)}>Try again</Button></> : <p className="flex items-center gap-2 text-[15px]"><span className="size-4 animate-spin rounded-full border-2 border-current border-r-transparent" />Saving your interview. Please keep this page open.</p>}
+    </section>
+  );
+  if (step === "cut" && cut) return (
+    <section className="card space-y-3 p-5 sm:p-6" aria-live="polite">
+      <p className="flex items-center gap-2 text-[18px] font-semibold"><AlertFilled className="size-5 text-warning" />The connection dropped</p>
+      {cut.retry ? (
+        <>
+          <p className="text-[15px] leading-[23px] text-label-2">It happened early, so it doesn&rsquo;t count as your interview. You can start again now: you won&rsquo;t need to show your ID again.</p>
+          {error ? <p role="alert" className="text-[14.5px] text-danger">{error}</p> : null}
+          <Button size="lg" onClick={start}>Start again</Button>
+        </>
+      ) : <p className="text-[15px] leading-[23px] text-label-2">Your interview was cut off after {Math.max(1, Math.round(cut.talked / 60))} minutes. What was recorded is kept. Your advisor has been told and will open it again for you; you&rsquo;ll see a new task here.</p>}
     </section>
   );
   if (step === "explained") return (

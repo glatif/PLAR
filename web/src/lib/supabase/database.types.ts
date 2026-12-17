@@ -2172,6 +2172,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      student_interrupt_interview: { Args: { p_activity: Json; p_attempt: string; p_model: string; p_progress: Json; p_talked: number; p_transcript: Json; p_usage: Json; p_video_bytes: number; p_video_parts: number; p_video_type: string; p_voice: string }; Returns: Json }
       server_student_names: { Args: { p_attempt: string }; Returns: Json }
       server_record_face_check: { Args: { p_at: number; p_attempt: string; p_note: string; p_score: number }; Returns: undefined }
       advisor_setup_ai_interview: { Args: { p_case: string; p_days: number | null; p_minutes: number }; Returns: undefined }

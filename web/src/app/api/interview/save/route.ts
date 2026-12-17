@@ -27,10 +27,17 @@ export async function POST(request: NextRequest) {
   const usage = u && num(u.turns) > 0 ? { turns: num(u.turns), prompt: num(u.prompt), response: num(u.response), cached: num(u.cached), thoughts: num(u.thoughts), input: counts(u.input), output: counts(u.output), series: arr(u.series).slice(0, 2000).map((r) => [num(r?.[0]), num(r?.[1]), num(r?.[2]), num(r?.[3])]) } : null;
   const type = String(b.videoType ?? "").split(";")[0];
   const db = await createClient();
-  const { error } = await db.rpc("student_save_interview", {
+  const args = {
     p_attempt: String(b.attempt ?? ""), p_transcript: transcript as Json, p_talked: num(b.talked, 99999), p_usage: usage as Json, p_progress: progress as Json, p_activity: activity as Json,
     p_video_type: ["video/webm", "video/mp4"].includes(type) ? type : "", p_video_parts: num(b.videoParts, 999), p_video_bytes: num(b.videoBytes, 1e12), p_voice: String(b.voice ?? "").slice(0, 40), p_model: LIVE_MODEL,
-  });
+  };
+  // A call cut off by a lost connection is kept as interrupted, not taken: early on, the student can start again.
+  if (b.interrupted === true) {
+    const { data, error } = await db.rpc("student_interrupt_interview", args);
+    if (error) return Response.json({ error: /permission|row-level/.test(error.message) ? "This interview isn't yours." : error.message }, { status: 409 });
+    return Response.json({ ok: true, interrupted: true, retry: (data as { retry?: boolean } | null)?.retry === true });
+  }
+  const { error } = await db.rpc("student_save_interview", args);
   if (error) return Response.json({ error: /permission|row-level/.test(error.message) ? "This interview isn't yours." : error.message }, { status: 409 });
   // The face photo kept for the same-person checks goes now (after any last check has had a moment to finish).
   const { data: a } = await db.from("interview_attempts").select("id, case_id").eq("id", String(b.attempt ?? "")).maybeSingle();

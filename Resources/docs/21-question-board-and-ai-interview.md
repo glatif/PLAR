@@ -149,6 +149,15 @@ The project lead asked whether the check matches the name and face throughout. I
 
 **With the photo ID check off**, the student still takes both photos; after the check they see "Thank you: your photos are taken" and go on. The case records "Photo ID taken; AI check not enforced (turned off by an admin): NN% match". The switches are on **Admin → AI settings** (`/workspace/admin/ai`), in the panel "Student interview: identity checks". Database: `20261217150000_id_check_not_enforced.sql`. Database: `20261217140000_interview_checks.sql`, test `014_interview_checks.test.sql`.
 
+## 6b. When the connection drops (2026-12-17)
+
+A test call ended 45 seconds in. The voice service's connection dropped before it had sent a resume point, and the call was saved as the student's one interview. Now:
+- **Reconnecting:** the call shows "Reconnecting…" and tries five times over about half a minute, while the time keeps running. It resumes from the voice service's resume point if there is one. If not, it starts a fresh session, told where the interview stands so it carries on rather than starting over. Each drop and reconnection is logged in the page activity.
+- **If it can't reconnect** (or the page is closed mid-call), the call is kept as **cut off**, not taken, with what was recorded.
+  - **Within the first 3 minutes:** the student can simply **start again** (twice at most). An ID check that passed in the last 2 hours carries over.
+  - **Later than that:** the advisor gets a task to watch what was recorded and reopen it.
+- Database: `20261217160000_interview_cut_off.sql`, test `015_interview_cut_off.test.sql`. `harness`: `npm run ai-interview -- --drop` forces a drop (development only).
+
 ## 7. Built (2026-12-17)
 
 **Database** (each with a pgTAP test per role):

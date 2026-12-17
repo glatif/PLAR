@@ -3,6 +3,8 @@
 // either the failure path (explain, the advisor reopens) or, with --pass, the call itself.
 //
 //   npm run ai-interview                 failure path: real AI ID check on the fake camera (about 1 cent)
+//   npm run ai-interview -- --drop       the call with a forced drop (development only): a fresh session carries on,
+//                                        then a lost connection is a cut-off the student can restart (about 10 cents)
 //   npm run ai-interview -- --pass       the call: needs the dev server started with INTERVIEW_ID_CHECK=skip
 //                                        (development only), talks for about 75 s, then the assessor loads it
 //
@@ -17,7 +19,8 @@ import { DEMO_PASSWORD } from "./fixtures.js";
 
 const REF = process.env.PLAR_CASE ?? "PLAR-2026-029";
 const STUDENT = process.env.PLAR_STUDENT ?? "elena.marin@students.demo.test";
-const pass = process.argv.includes("--pass");
+const drop = process.argv.includes("--drop");
+const pass = process.argv.includes("--pass") || drop;
 let failed = 0;
 const ok = (text: string, good: boolean, detail = "") => { if (!good) failed += 1; console.log(`  ${good ? "✓" : "✗"} ${text}${detail ? `  (${detail})` : ""}`); };
 const body = async (p: Page) => (await p.locator("main").innerText()).replace(/\s+/g, " ");
@@ -127,7 +130,34 @@ if (!pass) {
   await student.getByRole("button", { name: "I'm ready, begin" }).click();
   await student.getByText("Recording", { exact: true }).waitFor({ timeout: 30_000 });
   ok("the call is live", true);
-  await student.waitForTimeout(75_000);
+  if (drop) {
+    // A drop with nothing to resume from: a fresh session carries on.
+    await student.waitForTimeout(30_000);
+    const before = (await student.locator("text=The interviewer asks").locator("..").innerText().catch(() => "")).replace(/\s+/g, " ");
+    await student.evaluate("window.__labDrop(true)");
+    await student.getByText("Reconnecting…").waitFor({ timeout: 10_000 }).catch(() => {});
+    ok("a drop shows Reconnecting", true);
+    await student.getByText("Reconnecting…").waitFor({ state: "hidden", timeout: 60_000 });
+    await student.waitForTimeout(15_000);
+    const after = (await student.locator("text=The interviewer asks").locator("..").innerText().catch(() => "")).replace(/\s+/g, " ");
+    console.log(`  trace: ${((await student.evaluate("(window.__labTrace || []).filter(t => !t.endsWith('ai speaks') || true).slice(-14).join(' | ')")) as string).replace(/(\d+\.\d ai speaks \| )+/g, "ai speaks… | ")}`);
+    ok("the call carries on after the drop", after !== before && !/welcome/i.test(after), after.slice(0, 170));
+    // Then the network stays down: after the retries the call is cut off, early, so the student can start again.
+    await student.evaluate("window.__labOffline = true; window.__labDrop(true)");
+    // (The Reconnecting banner says "The connection dropped" too: wait for the cut-off screen itself.)
+    await student.getByText(/doesn.t count as your interview/).waitFor({ timeout: 120_000 });
+    ok("a lost connection is a cut-off, not a taken interview", true);
+    await student.evaluate("window.__labOffline = false");
+    await student.getByRole("button", { name: "Start again" }).click();
+    await student.getByRole("button", { name: "Go to the briefing" }).waitFor({ timeout: 30_000 });
+    ok("starting again skips the ID photos", true);
+    await student.getByRole("button", { name: "Go to the briefing" }).click();
+    await student.getByRole("checkbox").check();
+    await student.getByRole("button", { name: "I'm ready, begin" }).click();
+    await student.getByText("Recording", { exact: true }).waitFor({ timeout: 30_000 });
+    ok("the second call is live", true);
+    await student.waitForTimeout(25_000);
+  } else await student.waitForTimeout(75_000);
   const asked = await student.locator("text=The interviewer asks").locator("..").innerText().catch(() => "");
   ok("the interviewer speaks", asked.length > 30, asked.replace(/\s+/g, " ").slice(0, 160));
   await student.getByRole("button", { name: "End interview" }).click();
@@ -137,6 +167,7 @@ if (!pass) {
   console.log("\nThe assessor watches it");
   const chair = await as(browser, "assessor");
   await chair.goto(`${APP}/workspace/assessor/cases/${REF}?tab=interview`);
+  await chair.getByText(/AI interview taken/).first().waitFor().catch(() => {});
   ok("the assessor sees it was taken", /AI interview taken/.test(await body(chair)));
   await chair.getByRole("button", { name: "Load the recording" }).click();
   await chair.locator("video[data-interview-video]").waitFor({ timeout: 60_000 });

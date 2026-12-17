@@ -157,9 +157,10 @@ ${plan.questions.map((q, i) => `${i + 1}. ${q.question} (follow-up: ${q.follow_u
  * minutes, so a longer interview resumes on a new token with the handle Gemini gave: the server keeps the start
  * time, so the whole interview still ends at its length plus GRACE_SECONDS.
  */
-export async function liveToken(plan: Plan, voice: string, minutes: number, handle?: string) {
+export async function liveToken(plan: Plan, voice: string, minutes: number, handle?: string, rejoin = false) {
   const now = Date.now();
-  if (!handle) { plan.started = now; plan.minutes = (LENGTHS as readonly number[]).includes(minutes) ? minutes : 2; }
+  // A new call starts the clock; a resumed or rejoined one keeps it.
+  if (!handle && !(rejoin && plan.started)) { plan.started = now; plan.minutes = (LENGTHS as readonly number[]).includes(minutes) ? minutes : 2; }
   return liveSession({ instruction: instruction(plan, plan.minutes ?? 2), voice, started: plan.started ?? now, minutes: plan.minutes ?? 2, handle });
 }
 

@@ -51,8 +51,8 @@ export function InterviewLab({ voices, ready, model, records, lengths }: { voice
   const call = useLiveCall({
     minutes,
     questions: plan?.questions ?? [],
-    token: async (handle) => {
-      const r = await fetch("/api/interview-lab/token", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: plan!.id, voice, minutes, handle }) });
+    token: async (handle, rejoin) => {
+      const r = await fetch("/api/interview-lab/token", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: plan!.id, voice, minutes, handle, rejoin }) });
       const t = await r.json();
       if (!r.ok) throw new Error(t.error ?? "No session.");
       return t;
