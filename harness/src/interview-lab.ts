@@ -59,7 +59,10 @@ await briefing.waitFor({ timeout: 15_000 });
 ok("a briefing comes first, saying it's an AI interview", /AI-based interview/.test(await briefing.innerText()) && /It lasts \d+ minutes/.test(await briefing.innerText()));
 if (shots) await page.screenshot({ path: `${shots}/lab-briefing.png` });
 t = Date.now();
-await page.getByRole("button", { name: "I'm ready, begin" }).click();
+const begin = page.getByRole("button", { name: "I'm ready, begin" });
+ok("the integrity notice is shown, and begin waits for the tick box", /keys you press and mouse clicks/.test(await page.getByRole("group", { name: "Integrity notice" }).innerText()) && (await begin.isDisabled()));
+await page.getByRole("checkbox").check();
+await begin.click();
 await page.locator('section[aria-label="Interview call"]').waitFor({ timeout: 20_000 });
 ok("connected", true, `${((Date.now() - t) / 1000).toFixed(1)} s`);
 const call = page.locator('section[aria-label="Interview call"]');
@@ -73,6 +76,16 @@ if (!full) {
   await transcript.getByText(/Student:/).first().waitFor({ timeout: 60_000 });
   await page.waitForFunction(() => { const p = [...document.querySelectorAll('[aria-label="Transcript"] p')].map((e) => e.textContent ?? ""); const i = p.findIndex((x) => x.startsWith("Student:")); return i >= 0 && p.slice(i + 1).some((x) => x.startsWith("Interviewer:") && x.length > 40); }, null, { timeout: 60_000 });
   await page.waitForTimeout(4000);
+  // Some page activity for the log: a key and a click on the call screen.
+  await page.keyboard.press("KeyQ");
+  await page.mouse.click(40, 300);
+  // Copy or paste is never needed: a gentle reminder shows, and goes when dismissed.
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+KeyV" : "Control+KeyV");
+  const reminder = page.getByLabel("Reminder");
+  await reminder.waitFor({ timeout: 3000 }).catch(() => {});
+  ok("pasting shows a gentle reminder", /quick reminder.*copy or paste/i.test((await reminder.innerText().catch(() => "")).replace(/\s+/g, " ")), (await reminder.innerText().catch(() => "")).replace(/\s+/g, " "));
+  if (shots) await page.screenshot({ path: `${shots}/lab-reminder.png` });
+  await reminder.getByRole("button", { name: "OK" }).click().catch(() => {});
   // Drop the connection (development builds only), as Google does after about ten minutes: the call should carry on.
   if (await page.evaluate(() => typeof (window as { __labDrop?: () => void }).__labDrop === "function")) {
     await page.evaluate(() => (window as unknown as { __labDrop: () => void }).__labDrop());
@@ -108,6 +121,9 @@ ok("it covers each planned question", (await feedback.locator("li").count()) >= 
 ok("it's short", fb.length < 2600, `${fb.length} characters`);
 ok("the grader watched the video", fb.includes("watched the video"));
 ok("delivery and integrity are there", fb.includes("Delivery") && fb.includes("Integrity"));
+const meters = feedback.getByRole("meter");
+ok("five integrity meters, each scored 0 to 5", (await meters.count()) === 5, (await meters.evaluateAll((m) => m.map((x) => `${x.getAttribute("aria-label")} ${x.getAttribute("aria-valuetext")}`))).join(" · "));
+if (shots) await feedback.getByRole("group", { name: "Integrity signals" }).screenshot({ path: `${shots}/lab-signals.png` });
 const words = fb.replace(/Practice only.*?· [\d.]+ s/, "");
 ok("it writes about the student, not to them", !/\b(you|your|you're|you've)\b/i.test(words), words.match(/[^.]*\b(you|your)\b[^.]*/i)?.[0] ?? "");
 const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Transcript and feedback" }).click()]);
@@ -123,6 +139,11 @@ await past.waitFor();
 const before = await past.locator(":scope > ul > li").count();
 await past.locator(":scope > ul > li").first().locator("button").first().click();
 const first = past.locator(":scope > ul > li").first();
+const used = (await first.getByText(/^Live call: about/).first().textContent().catch(() => "")) ?? "";
+const act = (await first.locator("summary", { hasText: "Page activity:" }).first().textContent().catch(() => "")) ?? "";
+ok("the page activity was logged", /[1-9]\d* keys/.test(act) && /[1-9]\d* clicks/.test(act), act);
+console.log(`    ${used}`);
+ok("Gemini's token use was recorded", /Live call: about \$\d/.test(used), (await first.locator("li").allInnerTexts().catch(() => [])).filter((l) => /^\d\./.test(l)).join(" | "));
 ok("the interview is listed, with its recording and feedback", (await first.locator("video").count()) === 1 && (await first.locator('section[aria-label="Feedback"]').count()) === 1, `${before} saved`);
 await first.getByRole("button", { name: "Delete completely" }).click();
 await page.waitForFunction((n) => document.querySelectorAll('section[aria-label="Past interviews"] > ul > li').length === n - 1 || (n === 1 && !document.querySelector('section[aria-label="Past interviews"] ul')), before, { timeout: 20_000 }).catch(() => {});

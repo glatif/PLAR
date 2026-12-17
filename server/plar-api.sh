@@ -13,6 +13,7 @@
 #   ./plar-api.sh backup-install   nightly database backup (hh_horaizon crontab), and run one now
 #   ./plar-api.sh microsoft [status|off]   TRU Microsoft sign-in (asks for TRU's app values)
 #   ./plar-api.sh lab-keys   the verification lab's storage key and encryption key (server-only, once)
+#   ./plar-api.sh email [status|off]   Auth emails through Resend SMTP (key from web/.env.local)
 #
 # Never run `hz rm plar-api` or `hz deploy plar-api`: rm runs `docker compose down -v` (deletes the
 # database), and deploy rewrites .env. Use `hz up/restart/logs plar-api` and this script.
@@ -114,6 +115,33 @@ case "${1:-}" in
         sleep 5; settings
         echo "Next: deploy the web app with Microsoft live:  PLAR_MICROSOFT=entra ./deploy.sh" ;;
       *) echo "Use: ./plar-api.sh microsoft [status|off]"; exit 1 ;;
+    esac
+    ;;
+  email)
+    # Auth emails (password reset, invites, email change) through Resend's SMTP relay, sent from
+    # info@plar.airl.ca. The key is RESEND_API_KEY in web/.env.local (the same key the web app uses);
+    # it goes over SSH on stdin, never on a command line, into the server's .env (mode 600).
+    #   ./plar-api.sh email          switch on (or update the key)
+    #   ./plar-api.sh email status   is SMTP set? (never prints the key)
+    #   ./plar-api.sh email off      back to no auth email
+    smtp_status() { run "cd $DIR; h=\$(grep '^SMTP_HOST=' .env | cut -d= -f2); echo \"Auth email: \${h:+on via \$h}\${h:-off}\"; docker exec plar-api-auth env 2>/dev/null | grep -E '^GOTRUE_SMTP_(HOST|PORT|ADMIN_EMAIL|SENDER_NAME)=' | sed 's/^GOTRUE_/  /'"; }
+    case "${2:-on}" in
+      status) smtp_status ;;
+      off)
+        run "set -e; cd $DIR; ( umask 077; grep -v '^SMTP_' .env > .env.new; mv .env.new .env ); chmod 600 .env; docker compose up -d --no-deps auth >/dev/null 2>&1"
+        sleep 5; smtp_status ;;
+      on)
+        key=${RESEND_API_KEY:-$(grep -E '^RESEND_API_KEY=' "$REPO/web/.env.local" | cut -d= -f2- || true)}
+        from=${EMAIL_SMTP_FROM:-info@plar.airl.ca}
+        [[ $key =~ ^re_[A-Za-z0-9_]{20,}$ ]] || { echo "Set RESEND_API_KEY=re_… in web/.env.local first."; exit 1; }
+        printf '%s\n%s\n' "$key" "$from" | run "set -e; cd $DIR; read -r k; read -r f
+          ( umask 077; grep -v '^SMTP_' .env > .env.new
+            printf 'SMTP_HOST=smtp.resend.com\nSMTP_PORT=587\nSMTP_USER=resend\nSMTP_PASS=%s\nSMTP_ADMIN_EMAIL=%s\n' \"\$k\" \"\$f\" >> .env.new
+            mv .env.new .env ); chmod 600 .env
+          docker compose up -d --no-deps auth >/dev/null 2>&1"
+        unset key
+        sleep 5; smtp_status ;;
+      *) echo "Use: ./plar-api.sh email [status|off]"; exit 1 ;;
     esac
     ;;
   lab-keys)

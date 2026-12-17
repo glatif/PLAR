@@ -88,11 +88,15 @@ services:
       GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: "false"
       GOTRUE_EXTERNAL_PHONE_ENABLED: "false"
       GOTRUE_SMS_AUTOCONFIRM: "false"
-      # No mail server yet: sign-in links and password-reset emails don't send.
-      GOTRUE_SMTP_ADMIN_EMAIL: no-reply@plar.airl.ca
-      GOTRUE_SMTP_HOST: localhost
-      GOTRUE_SMTP_PORT: "2500"
-      GOTRUE_SMTP_SENDER_NAME: PLAR
+      # Auth emails (password reset, invites, email change) go through Resend's SMTP relay once
+      # `server/plar-api.sh email on` writes SMTP_* into .env. Until then they go nowhere (localhost:2500).
+      GOTRUE_SMTP_ADMIN_EMAIL: ${SMTP_ADMIN_EMAIL:-info@plar.airl.ca}
+      GOTRUE_SMTP_HOST: ${SMTP_HOST:-localhost}
+      GOTRUE_SMTP_PORT: "${SMTP_PORT:-2500}"
+      GOTRUE_SMTP_USER: ${SMTP_USER:-}
+      GOTRUE_SMTP_PASS: ${SMTP_PASS:-}
+      GOTRUE_SMTP_SENDER_NAME: ${SMTP_SENDER_NAME:-PLAR at Thompson Rivers University}
+      GOTRUE_RATE_LIMIT_EMAIL_SENT: "${SMTP_RATE_PER_HOUR:-60}"
       GOTRUE_MAILER_URLPATHS_INVITE: /auth/v1/verify
       GOTRUE_MAILER_URLPATHS_CONFIRMATION: /auth/v1/verify
       GOTRUE_MAILER_URLPATHS_RECOVERY: /auth/v1/verify

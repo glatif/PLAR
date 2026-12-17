@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { getViewer } from "@/lib/auth";
-import { geminiReady, gradeInterview, type TimedLine } from "@/lib/interview-lab/plan";
+import { geminiReady, gradeInterview, type Activity, type TimedLine } from "@/lib/interview-lab/plan";
 import { createClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/database.types";
 
@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
     if (data) video = { data, type: row.video_type ?? "video/webm" };
   }
   try {
-    const grade = await gradeInterview({ sent: row.resume_sent, questions: row.questions as never, who: row.hidden_name }, (row.transcript ?? []) as TimedLine[], video, Number(row.talked_seconds) || 0);
+    const grade = await gradeInterview({ sent: row.resume_sent, questions: row.questions as never, who: row.hidden_name }, (row.transcript ?? []) as TimedLine[], video, Number(row.talked_seconds) || 0, (row.activity ?? []) as Activity[]);
     await db.from("interview_lab_sessions").update({ grade: grade as unknown as Json, graded_at: new Date().toISOString() }).eq("id", row.id);
     return Response.json(grade);
   } catch {

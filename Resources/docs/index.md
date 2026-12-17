@@ -2,7 +2,7 @@
 
 This is the entry point to the project documentation for the TRU Open Learning **PLAR Competency-based Portfolio** efficiency platform. Everything here is drawn from the stakeholder email and documents in `Resources/`. Every statement cites its source using the IDs defined in [00-sources.md](00-sources.md).
 
-**Status:** discovery and requirements analysis. No features have been agreed yet. Last updated 2026-10-22 (v0.2: features, design system and technical approach added).
+**Status:** discovery and requirements analysis. No features have been agreed yet. Last updated 2026-12-16 (v0.3: the AI interview document added).
 
 ## Start here
 
@@ -45,6 +45,7 @@ This is the entry point to the project documentation for the TRU Open Learning *
 | [17-identity-verification.md](17-identity-verification.md) | **Identity verification lab** (built): face photo, head movement and ID capture, background straightening, **success and failure states**, the lab AI check, and how to test. |
 | [18-hosting-server.md](18-hosting-server.md) | **Hosting servers**: PLAR runs on the team's OVH project server at https://plar.airl.ca (deployed with `hz`); also what runs on the older IONOS server, risks noticed, and the `server/` harness. |
 | [19-full-flow-plan.md](19-full-flow-plan.md) | **The full flow** (built): the two pathways, the 13 stages, who sees what, the 11 AI features, the pages per role, and how to walk the case study. |
+| [20-ai-interview.md](20-ai-interview.md) | **The AI interview** (lab built, case flow proposed): the Discussion of Learning today, the interview in the case flow, the interview lab step by step, progress notes and memory, **integrity monitoring** (notice, activity log, reminders, five aspects scored 0–5), model and cost choices, privacy, and the proposed path into the student's case. |
 | [build-record.md](build-record.md) | **Build record**: what was built and when, as a dated table, with the commit for each step. Shareable. |
 
 **PDF versions** (styled with the design system): [pdf/13-features.pdf](pdf/13-features.pdf) · [pdf/14-design-system.pdf](pdf/14-design-system.pdf). Print stylesheet: [assets/print.css](assets/print.css).

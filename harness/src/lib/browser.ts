@@ -24,7 +24,8 @@ export async function as(browser: Browser, who: Who, width = 1280): Promise<Page
   page.on("console", (m) => { if (m.type() === "error" && !/favicon|Failed to load resource/.test(m.text())) problems.push(`${who}: ${page.url()}: ${m.text().slice(0, 300)}`); });
   page.on("dialog", (d) => void d.accept());
   await page.goto(`${APP}/sign-in`);
-  await page.fill("#email", demoUsers[who].email);
+  // PLAR_ADMIN_EMAIL: sign in as a throwaway synthetic admin (demo password) instead of the seed admin.
+  await page.fill("#email", who === "admin" && process.env.PLAR_ADMIN_EMAIL ? process.env.PLAR_ADMIN_EMAIL : demoUsers[who].email);
   await page.fill("#password", DEMO_PASSWORD);
   await page.getByRole("button", { name: /^Sign in$/ }).click();
   await page.waitForURL(/\/workspace\//);

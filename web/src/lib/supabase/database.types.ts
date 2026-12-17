@@ -1124,6 +1124,9 @@ export type Database = {
           plan_model: string
           transcript: Json
           talked_seconds: number
+          usage: Json | null
+          progress: Json
+          activity: Json
           video_path: string | null
           video_type: string | null
           video_bytes: number | null
@@ -1145,6 +1148,9 @@ export type Database = {
           plan_model?: string
           transcript?: Json
           talked_seconds?: number
+          usage?: Json | null
+          progress?: Json
+          activity?: Json
           video_path?: string | null
           video_type?: string | null
           video_bytes?: number | null
@@ -1166,6 +1172,9 @@ export type Database = {
           plan_model?: string
           transcript?: Json
           talked_seconds?: number
+          usage?: Json | null
+          progress?: Json
+          activity?: Json
           video_path?: string | null
           video_type?: string | null
           video_bytes?: number | null

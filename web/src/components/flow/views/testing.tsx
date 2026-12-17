@@ -7,6 +7,9 @@ import { AccountBadge } from "@/components/flow/account-status";
 import { testFiles, testZip } from "@/content/test-files";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, formatDateTime, stageMeta, todayISO } from "@/lib/format";
+import { sendTestEmail } from "@/app/workspace/email-actions";
+import { emailSettings } from "@/lib/email/resend";
+import { getViewer } from "@/lib/auth";
 
 const ALEX = "student@demo.test";
 const size = (b: number) => (b >= 1_000_000 ? `${(b / 1_000_000).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1000))} KB`);
@@ -27,6 +30,8 @@ export async function AdminTesting() {
   const others = all.filter((c) => c.email !== ALEX);
   const start = (snaps ?? []).find((x) => x.built_in);
   const today = formatDate(todayISO());
+  const email = emailSettings();
+  const viewer = await getViewer();
 
   return (
     <div className="space-y-6">
@@ -167,6 +172,20 @@ export async function AdminTesting() {
               ))}
             </tbody>
           </table>
+        </div>
+      </Panel>
+
+      <Panel title="Email" aside={email.enabled ? <Badge tone="success">On</Badge> : <Badge>Off</Badge>}>
+        <div className="space-y-4">
+          <Facts items={[["Sends from", <span key="f" className="break-all">{email.from}</span>], ["Replies go to", email.replyTo ?? "The sending address"]]} />
+          {email.enabled ? (
+            <StepForm action={sendTestEmail} className="flex flex-wrap items-end gap-3">
+              <Field label="Send a test email to" className="min-w-0 flex-1 basis-64"><Input name="to" type="email" required maxLength={254} defaultValue={viewer?.email ?? ""} /></Field>
+              <Submit variant="secondary">Send test email</Submit>
+            </StepForm>
+          ) : (
+            <Note tone="warning">Email is off on this server: no Resend key is set, so nothing is sent.</Note>
+          )}
         </div>
       </Panel>
     </div>

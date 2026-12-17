@@ -105,6 +105,16 @@ Whichever AI variant is chosen:
 - **We will propose photo-ID verification** before the interview. The student shows ID to the camera, a multimodal model **assists**, and **a person confirms**. Images are deleted promptly ([13 §6](13-features.md#how-identity-verification-would-work); [15 §4](15-technical-approach.md#4-identity-verification-technical-design); Q-INT-6, Q-INT-8, Q-PRIV-6). This extends today's verbal identity check by the chair (P1-E) and the interview's authenticity purpose (P1-B p.23, p.41).
 - **The AI provider is not decided.** The options are the Microsoft Copilot ecosystem or a proprietary multimodal model through a protected endpoint. Any option must guarantee **no training on our data** ([15 §3](15-technical-approach.md#3-llm-integration-provider-options-and-privacy-requirements); Q-AI-7).
 
+### Built so far (2026-12-16)
+
+An **admin-only interview lab, with synthetic data only**, tries variant I-1 and the building blocks of I-3:
+- a resume becomes planned questions;
+- a live AI voice interview follows, recorded, with progress notes;
+- an integrity notice and page activity log;
+- AI practice feedback, with five integrity aspects scored 0–5 for a person to check.
+
+It is **not** part of any student's case. The full flow, the costs and the proposed path into the case are in [20-ai-interview.md](20-ai-interview.md). Everything above still applies: the stakeholders must answer Q-INT-1 and Q-INT-2 before it reaches real students.
+
 ## 4. The 48-question readiness questionnaire
 
 ### What the sources state

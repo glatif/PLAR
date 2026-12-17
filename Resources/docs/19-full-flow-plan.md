@@ -68,6 +68,8 @@ Model: `google/gemini-4-hydrogen` through OpenRouter (project lead, 2026-11-24).
 | 10 | Report check | Manager, Director | Does the award match the story? |
 | 11 | Decision brief | Director | One-page summary and flags |
 
+The AI voice interview (admin lab only for now), and the proposal for bringing it into the interview stage, are in [20-ai-interview.md](20-ai-interview.md).
+
 ## 5. Pages
 
 | Role | Pages |

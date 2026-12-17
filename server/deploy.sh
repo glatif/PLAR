@@ -36,9 +36,11 @@ git -C "$REPO" ls-tree -r HEAD:web --name-only > "$tmp/manifest"
   if [ "$PLAR_INTERVIEW_AI" = true ]; then
     grep -E '^(GEMINI_API_KEY|GEMINI_LIVE_MODEL|GEMINI_PLAN_MODEL)=' "$REPO/web/.env.local" >> "$tmp/env" || true
   fi
+  # Email through Resend (server-only, runtime only). Without RESEND_API_KEY the app sends nothing.
+  grep -E '^(RESEND_API_KEY|EMAIL_FROM|EMAIL_REPLY_TO)=' "$REPO/web/.env.local" >> "$tmp/env" || true
   echo "MICROSOFT_SIGN_IN=$PLAR_MICROSOFT" >> "$tmp/env" )
 [ "$(grep -c '^NEXT_PUBLIC_' "$tmp/buildenv")" = 2 ] || { echo "web/.env.local must define NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"; exit 1; }
-echo ":: lab: $PLAR_LAB · AI check: $([ "$PLAR_LAB" = true ] && grep -q '^OPENROUTER_API_KEY=' "$tmp/env" && echo on || echo off) · demo sign-in: $(grep -q '^DEMO_LOGIN_PASSWORD=.' "$tmp/env" && echo on || echo off) · Microsoft: $PLAR_MICROSOFT · interview lab: $(grep -q '^GEMINI_API_KEY=.' "$tmp/env" && echo on || echo off)"
+echo ":: lab: $PLAR_LAB · AI check: $([ "$PLAR_LAB" = true ] && grep -q '^OPENROUTER_API_KEY=' "$tmp/env" && echo on || echo off) · demo sign-in: $(grep -q '^DEMO_LOGIN_PASSWORD=.' "$tmp/env" && echo on || echo off) · Microsoft: $PLAR_MICROSOFT · interview lab: $(grep -q '^GEMINI_API_KEY=.' "$tmp/env" && echo on || echo off) · email: $(grep -q '^RESEND_API_KEY=.' "$tmp/env" && echo on || echo off)"
 cp "$HERE/plar/.dockerignore" "$tmp/dockerignore"
 
 echo ":: uploading $rev to $TARGET"
