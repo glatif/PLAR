@@ -291,8 +291,10 @@ await press(chair, "Lock the final questions", "Both assessors locked the questi
 if (from <= 11) {
 part("11. Interview (advisor and assessors)");
 await tab(advisor, "advisor", "interview");
-await advisor.fill("input[name=at]", "2026-12-03T10:00");
-await film(advisor, "interview-book", "Book the interview");
+// The walk books a person by Zoom (the AI interview needs a real camera and photo ID: npm run ai-interview tests it).
+await advisor.locator("summary", { hasText: "book an interview with a person" }).click();
+await advisor.fill("input[name=at]", `${new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10)}T10:00`);
+await film(advisor, "interview-book", "Set up the interview");
 await press(advisor, "Book interview", "Interview booked");
 ok("booked in Pacific time", /10:00 a\.m\./.test(await body(advisor)));
 await open(student, "/workspace/student/interview");

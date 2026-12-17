@@ -5,7 +5,8 @@
 # From web/.env.local it sends the two public NEXT_PUBLIC_* values and, at runtime only (never a build
 # arg): OPENROUTER_API_KEY and VERIFICATION_AI_MODEL when the lab's AI check is on (PLAR_LAB_AI),
 # DEMO_LOGIN_PASSWORD when demo sign-in is on (PLAR_DEMO), MICROSOFT_SIGN_IN (PLAR_MICROSOFT), and GEMINI_API_KEY
-# for the interview lab (PLAR_INTERVIEW_AI).
+# for the interview lab and the student AI interview (PLAR_INTERVIEW_AI). INTERVIEW_SERVER_KEY comes from the
+# server's own /opt/projects/plar/.env.server (made there by plar-api.sh interview-key), never from this Mac.
 # No sudo needed.
 set -euo pipefail
 . "$(dirname "$0")/common.sh"

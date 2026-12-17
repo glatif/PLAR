@@ -28,7 +28,7 @@ export const loadCase = cache(async (reference: string) => {
   const id = row.id;
   const by = <T extends keyof Database["public"]["Tables"]>(t: T) => db.from(t).select("*").eq("case_id" as never, id as never);
 
-  const [criteria, caseCourses, plan, questions, questionnaire, documents, rounds, comments, checklist, messages, extensions, decisions, assessors, sheets, ratings, iq, notes, interviews, finals, award, report, concerns, runs, events, tasks, progress, board, boardComments] =
+  const [criteria, caseCourses, plan, questions, questionnaire, documents, rounds, comments, checklist, messages, extensions, decisions, assessors, sheets, ratings, iq, notes, interviews, finals, award, report, concerns, runs, events, tasks, progress, board, boardComments, attempts] =
     await Promise.all([
       db.from("criteria").select("*").order("position"),
       db.from("case_courses").select("course:courses(*)").eq("case_id", id),
@@ -58,6 +58,7 @@ export const loadCase = cache(async (reference: string) => {
       row.stage === "assessment" ? db.rpc("rating_progress", { p_case: id }) : Promise.resolve({ data: null }),
       by("prep_boards").maybeSingle(),
       db.from("prep_comments").select("id, body, created_at, author_id, author:profiles!prep_comments_author_id_fkey(full_name)").eq("case_id", id).order("created_at"),
+      ["interview", "report", "review", "decision", "credit", "closed"].includes(row.stage) ? by("interview_attempts").order("created_at" as never) : Promise.resolve({ data: [] }),
     ]);
 
   const courses = (caseCourses.data ?? []).map((c) => c.course).filter((c): c is Tables<"courses"> => Boolean(c)).sort((a, b) => a.code.localeCompare(b.code));
@@ -96,6 +97,7 @@ export const loadCase = cache(async (reference: string) => {
     tasks: (tasks.data ?? []) as Tables<"tasks">[],
     ratedCount: (progress as { data: number | null }).data,
     board: board.data as Tables<"prep_boards"> | null,
+    attempts: (attempts.data ?? []) as Tables<"interview_attempts">[],
     boardComments: (boardComments.data ?? []).map((x) => ({ id: x.id, body: x.body, at: x.created_at, authorId: x.author_id, author: x.author?.full_name ?? "Someone" })),
   };
 });

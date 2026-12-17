@@ -14,6 +14,8 @@
 #   ./plar-api.sh microsoft [status|off]   TRU Microsoft sign-in (asks for TRU's app values)
 #   ./plar-api.sh lab-keys   the verification lab's storage key and encryption key (server-only, once)
 #   ./plar-api.sh email [status|off]   Auth emails through Resend SMTP (key from web/.env.local)
+#   ./plar-api.sh interview-key [local]  the web server's token for recording AI ID checks (server-only, once;
+#                            "local" also copies it into web/.env.local for development, without printing it)
 #
 # Never run `hz rm plar-api` or `hz deploy plar-api`: rm runs `docker compose down -v` (deletes the
 # database), and deploy rewrites .env. Use `hz up/restart/logs plar-api` and this script.
@@ -166,6 +168,30 @@ case "${1:-}" in
         echo VERIFICATION_ENCRYPTION_KEY=\$(openssl rand -base64 32) >> \$f; echo ':: made the encryption key'
       fi
       grep -o '^[A-Z_]*=' \$f"
+    ;;
+  interview-key)
+    # The web server's own token for the student AI interview, in /opt/projects/plar/.env.server (mode 600), which
+    # deploy.sh adds to the web container's runtime settings. It carries the claim plar_server = 'interview': only
+    # with it can an ID check result be recorded (public.server_record_id_check), so a student can't record a pass
+    # themselves. It can do nothing else. Made once, on the server; never printed.
+    run "set -e; f=/opt/projects/plar/.env.server; touch \$f; chmod 600 \$f
+      jwt=\$(grep '^JWT_SECRET=' $DIR/.env | cut -d= -f2)
+      if ! grep -q '^INTERVIEW_SERVER_KEY=' \$f; then
+        key=\$(docker run --rm -e JWT_SECRET=\$jwt node:22-bookworm-slim node -e '
+          const c=require(\"crypto\"), b=(o)=>Buffer.from(JSON.stringify(o)).toString(\"base64url\");
+          const now=Math.floor(Date.now()/1000); const h=b({alg:\"HS256\",typ:\"JWT\"});
+          const p=b({role:\"authenticated\",aud:\"authenticated\",plar_server:\"interview\",iss:\"supabase\",iat:now,exp:now+10*365*86400});
+          console.log(h+\".\"+p+\".\"+c.createHmac(\"sha256\",process.env.JWT_SECRET).update(h+\".\"+p).digest(\"base64url\"))')
+        echo INTERVIEW_SERVER_KEY=\$key >> \$f; echo ':: made the interview server key'
+      fi
+      grep -o '^INTERVIEW_SERVER_KEY=' \$f"
+    if [ "${2:-}" = local ]; then
+      local_env="$REPO/web/.env.local"
+      grep -v '^INTERVIEW_SERVER_KEY=' "$local_env" > "$local_env.tmp" || true
+      run "grep '^INTERVIEW_SERVER_KEY=' /opt/projects/plar/.env.server" >> "$local_env.tmp"
+      mv "$local_env.tmp" "$local_env"; chmod 600 "$local_env"
+      echo ":: copied into web/.env.local (git-ignored)"
+    fi
     ;;
   backup-install)
     # Nightly pg_dump at 03:45 by hh_horaizon's crontab (no sudo), into ~/backups/plar-api (outside the

@@ -16,7 +16,7 @@ export const PLAN_MODEL = process.env.GEMINI_PLAN_MODEL || "gemini-4-hydrogen";
 /** How long the interview may run, in minutes (the admin chooses). The session is cut off 30 seconds after. */
 export const LENGTHS = [2, 5, 10, 30] as const;
 export const TALK_SECONDS = 120;
-const GRACE_SECONDS = 30;
+export const GRACE_SECONDS = 30;
 const pace: Record<number, string> = {
   2: "Aim for two or three questions, going deeper rather than wider.",
   5: "Aim for three or four of the planned questions, each with a follow-up or two.",
@@ -59,13 +59,13 @@ export const PROGRESS_TOOL: FunctionDeclaration = {
 
 export const geminiReady = () => Boolean(process.env.GEMINI_API_KEY);
 /** Lowest thinking the model accepts: MINIMAL, then LOW, then the model's default. */
-async function lowThinking<T>(run: (thinking: GenerateContentConfig["thinkingConfig"]) => Promise<T>): Promise<T> {
+export async function lowThinking<T>(run: (thinking: GenerateContentConfig["thinkingConfig"]) => Promise<T>): Promise<T> {
   for (const level of [ThinkingLevel.MINIMAL, ThinkingLevel.LOW]) {
     try { return await run({ thinkingLevel: level }); } catch (e) { if (!/thinking/i.test(e instanceof Error ? e.message : "")) throw e; }
   }
   return run(undefined);
 }
-const client = (v1alpha = false) => new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY!, ...(v1alpha ? { httpOptions: { apiVersion: "v1alpha" } } : {}) });
+export const client = (v1alpha = false) => new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY!, ...(v1alpha ? { httpOptions: { apiVersion: "v1alpha" } } : {}) });
 
 export type Question = { theme: string; question: string; follow_up: string };
 export type Plan = { id: string; summary: string; opener: string; questions: Question[]; sent: string; masked: number; ms: number; created: number; who: string; label: string; started?: number; minutes?: number };
@@ -160,12 +160,21 @@ ${plan.questions.map((q, i) => `${i + 1}. ${q.question} (follow-up: ${q.follow_u
 export async function liveToken(plan: Plan, voice: string, minutes: number, handle?: string) {
   const now = Date.now();
   if (!handle) { plan.started = now; plan.minutes = (LENGTHS as readonly number[]).includes(minutes) ? minutes : 2; }
-  const length = plan.minutes ?? 2;
-  const end = (plan.started ?? now) + (length * 60 + GRACE_SECONDS) * 1000;
+  return liveSession({ instruction: instruction(plan, plan.minutes ?? 2), voice, started: plan.started ?? now, minutes: plan.minutes ?? 2, handle });
+}
+
+/**
+ * A one-use Gemini Live token with everything locked: the model, the voice, the instructions, the progress tool and
+ * the memory window. The session must end by `started` + `minutes` + GRACE_SECONDS; a resumed one carries on from
+ * Gemini's handle. Used by the lab and by the student's interview.
+ */
+export async function liveSession({ instruction: text, voice, started, minutes, handle }: { instruction: string; voice: string; started: number; minutes: number; handle?: string }) {
+  const now = Date.now();
+  const end = started + (minutes * 60 + GRACE_SECONDS) * 1000;
   if (handle && end - now < 5_000) throw new Error("over");
   const config: LiveConnectConfig = {
     responseModalities: [Modality.AUDIO],
-    systemInstruction: instruction(plan, length),
+    systemInstruction: text,
     speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: VOICES.some((v) => v.id === voice) ? voice : VOICES[0].id } } },
     inputAudioTranscription: {},
     outputAudioTranscription: {},
@@ -177,7 +186,8 @@ export async function liveToken(plan: Plan, voice: string, minutes: number, hand
   const token = await client(true).authTokens.create({
     config: { uses: 1, newSessionExpireTime: new Date(now + 60_000).toISOString(), expireTime: new Date(end + 30_000).toISOString(), liveConnectConstraints: { model: LIVE_MODEL, config } },
   });
-  return { token: token.name!, model: LIVE_MODEL, talkSeconds: length * 60, sessionSeconds: length * 60 + GRACE_SECONDS, resumed: !!handle };
+  // The whole call's length (the browser times it from its own start), and how long since the call began.
+  return { token: token.name!, model: LIVE_MODEL, talkSeconds: minutes * 60, sessionSeconds: minutes * 60 + GRACE_SECONDS, elapsed: Math.max(0, Math.round((now - started) / 1000)), resumed: !!handle };
 }
 
 // --- Grading ------------------------------------------------------------------

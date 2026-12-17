@@ -6,6 +6,7 @@ import { Field, Input, Select, StepForm, Submit, Textarea } from "@/components/f
 import { Empty, Facts, Note, PageHeader, Panel, RowLink, StageBadge } from "@/components/flow/ui";
 import { List } from "@/components/flow/views/advisor";
 import { QuestionBoard, interviewScript } from "@/components/flow/views/board";
+import { AiInterviewReview, AttemptList, aiAttempts } from "@/components/flow/views/interview";
 import { RatingsCompare, RatingTable, ReportText, ScaleNote, cells, levelsOf, ratingHead, ratingWords, type Ctx } from "@/components/flow/views/shared";
 import { addQuestion, saveFinal, saveNote, saveRating, saveSheet, updateQuestion } from "@/app/workspace/flow-actions";
 import type { Outputs } from "@/lib/ai/types";
@@ -39,9 +40,9 @@ export async function AssignmentsPage({ viewer }: { viewer: Viewer }) {
 export async function AssessorInterviews({ viewer }: { viewer: Viewer }) {
   const { db, cases } = await mine(viewer);
   const by = new Map(cases.map((c) => [c.id, c]));
-  const { data } = await db.from("interviews").select("id, case_id, scheduled_at, duration_minutes, mode, status").neq("status", "cancelled").order("scheduled_at");
+  const { data } = await db.from("interviews").select("id, case_id, scheduled_at, duration_minutes, mode, status, window_closes_at").neq("status", "cancelled").order("scheduled_at");
   const rows = (data ?? []).filter((i) => by.has(i.case_id));
-  const item = (i: (typeof rows)[number]) => <RowLink key={i.id} href={`${base}/cases/${by.get(i.case_id)!.reference}?tab=interview`} title={by.get(i.case_id)!.student} detail={`${formatDateTime(i.scheduled_at)} · ${i.duration_minutes} minutes · ${i.mode === "built_in" ? "interview room" : i.mode}`} aside={<Badge tone={by.get(i.case_id)!.role === "chair" ? "accent" : "neutral"}>{by.get(i.case_id)!.role}</Badge>} />;
+  const item = (i: (typeof rows)[number]) => <RowLink key={i.id} href={`${base}/cases/${by.get(i.case_id)!.reference}?tab=interview`} title={by.get(i.case_id)!.student} detail={i.mode === "ai" ? `AI interview, open until ${formatDateTime(i.window_closes_at)} · ${i.duration_minutes} minutes` : `${formatDateTime(i.scheduled_at)} · ${i.duration_minutes} minutes · ${i.mode === "built_in" ? "interview room" : i.mode}`} aside={<Badge tone={by.get(i.case_id)!.role === "chair" ? "accent" : "neutral"}>{by.get(i.case_id)!.role}</Badge>} />;
   return (
     <div className="space-y-6">
       <PageHeader eyebrow="Assessor · Interviews" title="Interviews" lead="The chair leads, and the writer asks first in each area. The student's advisor confirms identity before you begin." />
@@ -175,11 +176,16 @@ export function AssessorInterviewTab({ c, viewer }: Ctx) {
   const i = c.interview;
   const edit = ["interview", "report"].includes(c.stage);
   const script = interviewScript(c);
+  const ai = i?.mode === "ai";
+  const { taken } = aiAttempts(c);
   return (
     <div className="space-y-6">
-      <Panel title={i ? (i.status === "completed" ? "Interview completed" : "Interview booked") : "Not booked yet"} aside={i ? <Badge tone={i.identity_status === "confirmed" ? "success" : "warning"}>{i.identity_status === "confirmed" ? "Identity confirmed" : "Identity not confirmed"}</Badge> : null}>
-        {i ? <Facts items={[["When", `${formatDateTime(i.scheduled_at)} Pacific`], ["Length", `${i.duration_minutes} minutes`], ["How", i.mode === "built_in" ? "Built-in interview room" : i.mode === "zoom" ? "Zoom" : "Phone"], ["Chair", c.assessors.find((a) => a.role === "chair")?.name ?? "—"]]} /> : <p className="text-[14.5px] text-label-2">The advisor books it.</p>}
+      <Panel title={i ? (i.status === "completed" ? "Interview completed" : ai ? (taken ? "AI interview taken: watch it below" : "AI interview: waiting for the student") : "Interview booked") : "Not set up yet"} aside={i ? <Badge tone={i.identity_status === "confirmed" ? "success" : "warning"}>{i.identity_status === "confirmed" ? "Identity confirmed" : "Identity not confirmed"}</Badge> : null}>
+        {i ? <Facts items={ai ? [["Window", `Until ${formatDateTime(i.window_closes_at)} Pacific`], ["Length", `${i.duration_minutes} minutes`], ["How", "The student takes it with the AI interviewer, asking the questions you locked"], ["Identity", i.identity_method ?? "Checked by AI when the student starts"]]
+          : [["When", `${formatDateTime(i.scheduled_at)} Pacific`], ["Length", `${i.duration_minutes} minutes`], ["How", i.mode === "built_in" ? "Built-in interview room" : i.mode === "zoom" ? "Zoom" : "Phone"], ["Chair", c.assessors.find((a) => a.role === "chair")?.name ?? "—"]]} /> : <p className="text-[14.5px] text-label-2">The advisor sets it up.</p>}
+        {ai && !taken ? <div className="mt-5 border-t border-separator pt-4"><AttemptList c={c} /></div> : null}
       </Panel>
+      {ai ? <AiInterviewReview c={c} /> : null}
       <Panel title="Questions and your notes" aside={<span className="text-[13px] text-label-2">Notes are yours until the interview is completed</span>}>
         {script.icebreaker || script.general.length ? <div className="mb-4 rounded-md bg-fill-1 p-3.5 text-[15px] leading-[21px]">{script.icebreaker ? <p><strong>Ice-breaker:</strong> {script.icebreaker.body}</p> : null}{script.general.length ? <><p className="mt-1 font-semibold">General</p><ul className="list-disc space-y-1 pl-5">{script.general.map((q) => <li key={q.id}>{q.body}</li>)}</ul></> : null}</div> : null}
         <ol className="divide-y divide-separator">
@@ -197,7 +203,7 @@ export function AssessorInterviewTab({ c, viewer }: Ctx) {
           })}
         </ol>
       </Panel>
-      {c.stage === "interview" && i ? <Panel title="After the interview" tone="accent"><StepForm name="complete_interview" values={{ case: c.id }}>{i.identity_status !== "confirmed" ? <p className="mb-3 flex items-center gap-2 text-[14.5px] text-warning"><AlertFilled className="size-4" />The advisor confirms identity first.</p> : null}<Submit disabled={i.identity_status !== "confirmed"} confirm="Mark the interview completed?">Interview completed</Submit></StepForm></Panel> : null}
+      {c.stage === "interview" && i ? <Panel title="After the interview" tone="accent"><StepForm name="complete_interview" values={{ case: c.id }}>{ai && !taken ? <p className="mb-3 flex items-center gap-2 text-[14.5px] text-warning"><AlertFilled className="size-4" />The student hasn&rsquo;t taken it yet.</p> : i.identity_status !== "confirmed" ? <p className="mb-3 flex items-center gap-2 text-[14.5px] text-warning"><AlertFilled className="size-4" />The advisor confirms identity first.</p> : null}{ai && taken ? <p className="mb-3 text-[14.5px] text-label-2">Once you&rsquo;ve both watched it and made your notes.</p> : null}<Submit disabled={i.identity_status !== "confirmed" || (ai && !taken)} confirm="Mark the interview completed?">Interview completed</Submit></StepForm></Panel> : null}
     </div>
   );
 }

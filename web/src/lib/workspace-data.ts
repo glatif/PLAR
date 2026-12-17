@@ -83,6 +83,8 @@ const studentPage: Record<string, string> = { questionnaire: "readiness", choose
 const staffTab: Record<string, string> = {
   credit_room: "plan", recommend: "readiness", onboarding: "overview", feedback: "feedback", extension: "overview", book: "interview", identity: "interview", log: "result", credit: "result",
   rate: "worksheet", prepare: "prepare", interview: "interview", report: "consensus", chair: "report", approve: "approval", assign: "approval", review_report: "report", decide: "decision", release: "decision", concern: "overview",
+  // The question board and the AI interview.
+  lock: "prepare", meeting: "prepare", settle: "questions", reschedule: "interview",
 };
 export function taskHref(slug: RoleSlug, kind: string, reference: string | null) {
   if (slug === "student") return studentPage[kind] ? `/workspace/student/${studentPage[kind]}` : null;

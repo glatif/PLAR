@@ -1108,6 +1108,99 @@ export type Database = {
           },
         ]
       }
+      interview_attempts: {
+        Row: {
+          activity: Json
+          case_id: string
+          created_at: string
+          ended_at: string | null
+          explained_at: string | null
+          explanation: string | null
+          id: string
+          id_check: Json | null
+          id_history: Json
+          id_tries: number
+          interview_id: string
+          live_model: string | null
+          minutes: number
+          progress: Json
+          started_at: string | null
+          status: string
+          talked_seconds: number | null
+          transcript: Json
+          usage: Json | null
+          video_bytes: number | null
+          video_parts: number
+          video_type: string | null
+          voice: string | null
+        }
+        Insert: {
+          activity?: Json
+          case_id: string
+          created_at?: string
+          ended_at?: string | null
+          explained_at?: string | null
+          explanation?: string | null
+          id?: string
+          id_check?: Json | null
+          id_history?: Json
+          id_tries?: number
+          interview_id: string
+          live_model?: string | null
+          minutes: number
+          progress?: Json
+          started_at?: string | null
+          status?: string
+          talked_seconds?: number | null
+          transcript?: Json
+          usage?: Json | null
+          video_bytes?: number | null
+          video_parts?: number
+          video_type?: string | null
+          voice?: string | null
+        }
+        Update: {
+          activity?: Json
+          case_id?: string
+          created_at?: string
+          ended_at?: string | null
+          explained_at?: string | null
+          explanation?: string | null
+          id?: string
+          id_check?: Json | null
+          id_history?: Json
+          id_tries?: number
+          interview_id?: string
+          live_model?: string | null
+          minutes?: number
+          progress?: Json
+          started_at?: string | null
+          status?: string
+          talked_seconds?: number | null
+          transcript?: Json
+          usage?: Json | null
+          video_bytes?: number | null
+          video_parts?: number
+          video_type?: string | null
+          voice?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "interview_attempts_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "cases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "interview_attempts_interview_id_fkey"
+            columns: ["interview_id"]
+            isOneToOne: false
+            referencedRelation: "interviews"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       interview_lab_sessions: {
         Row: {
           id: string
@@ -1292,6 +1385,7 @@ export type Database = {
       }
       interviews: {
         Row: {
+          attempts_allowed: number
           booked_by: string | null
           case_id: string
           created_at: string
@@ -1304,8 +1398,10 @@ export type Database = {
           mode: Database["public"]["Enums"]["interview_mode"]
           scheduled_at: string
           status: string
+          window_closes_at: string | null
         }
         Insert: {
+          attempts_allowed?: number
           booked_by?: string | null
           case_id: string
           created_at?: string
@@ -1318,8 +1414,10 @@ export type Database = {
           mode?: Database["public"]["Enums"]["interview_mode"]
           scheduled_at: string
           status?: string
+          window_closes_at?: string | null
         }
         Update: {
+          attempts_allowed?: number
           booked_by?: string | null
           case_id?: string
           created_at?: string
@@ -1332,6 +1430,7 @@ export type Database = {
           mode?: Database["public"]["Enums"]["interview_mode"]
           scheduled_at?: string
           status?: string
+          window_closes_at?: string | null
         }
         Relationships: [
           {
@@ -2067,6 +2166,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      advisor_setup_ai_interview: { Args: { p_case: string; p_days: number | null; p_minutes: number }; Returns: undefined }
+      advisor_reopen_ai_interview: { Args: { p_case: string; p_days: number | null; p_note: string }; Returns: undefined }
+      student_begin_interview: { Args: { p_case: string }; Returns: string }
+      server_record_id_check: { Args: { p_attempt: string; p_result: Json }; Returns: Json }
+      server_interview_script: { Args: { p_attempt: string }; Returns: Json }
+      student_explain_id: { Args: { p_attempt: string; p_explanation: string }; Returns: undefined }
+      student_start_call: { Args: { p_attempt: string }; Returns: Json }
+      student_save_interview: { Args: { p_activity: Json; p_attempt: string; p_model: string; p_progress: Json; p_talked: number; p_transcript: Json; p_usage: Json; p_video_bytes: number; p_video_parts: number; p_video_type: string; p_voice: string }; Returns: undefined }
       board_place_question: { Args: { p_question: string; p_slot: string }; Returns: undefined }
       board_flag_question: { Args: { p_discuss: boolean; p_question: string }; Returns: undefined }
       board_seen: { Args: { p_case: string }; Returns: undefined }
@@ -2432,7 +2539,7 @@ export type Database = {
         | "credit"
         | "closed"
       credit_level: "lower" | "upper"
-      interview_mode: "built_in" | "zoom" | "phone"
+      interview_mode: "built_in" | "zoom" | "phone" | "ai"
       task_status: "todo" | "ready" | "due_soon" | "review" | "waiting" | "done"
     }
     CompositeTypes: {
@@ -2586,7 +2693,7 @@ export const Constants = {
         "closed",
       ],
       credit_level: ["lower", "upper"],
-      interview_mode: ["built_in", "zoom", "phone"],
+      interview_mode: ["built_in", "zoom", "phone", "ai"],
       task_status: ["todo", "ready", "due_soon", "review", "waiting", "done"],
     },
   },

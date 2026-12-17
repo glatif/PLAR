@@ -29,12 +29,21 @@ async function listAll(db: Db, prefix: string, depth = 3): Promise<string[]> {
   return out;
 }
 
-/** Removes a case's files: the ones its documents name, and anything else left in its folder. */
+/** Removes a case's files: the ones its documents name, anything else left in its folder, and any AI interview
+ *  recordings (<case>/<attempt>/part-0001.webm in the interviews bucket). */
 async function removeCaseFiles(db: Db, caseId: string) {
   const { data: named } = await db.rpc("admin_case_files", { p_case: caseId });
   const paths = [...new Set([...(named ?? []), ...(await listAll(db, caseId))])];
   for (let i = 0; i < paths.length; i += 100) await db.storage.from(BUCKET).remove(paths.slice(i, i + 100));
-  return paths.length;
+  const { data: attempts } = await db.storage.from("interviews").list(caseId, { limit: 100 });
+  let parts = 0;
+  for (const a of attempts ?? []) {
+    const { data: files } = await db.storage.from("interviews").list(`${caseId}/${a.name}`, { limit: 1000 });
+    const names = (files ?? []).map((f) => `${caseId}/${a.name}/${f.name}`);
+    if (names.length) await db.storage.from("interviews").remove(names);
+    parts += names.length;
+  }
+  return paths.length + parts;
 }
 
 /** Copies files one by one; a file that's no longer there (an old version) is skipped. */

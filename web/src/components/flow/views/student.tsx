@@ -14,6 +14,7 @@ import { Empty, Facts, Meter, Note, PageHeader, Panel, Prose } from "@/component
 import { CommentCard, CommentsByFile, ConcernForm, Messages, ResultSummary, RoundNote } from "@/components/flow/views/shared";
 import { loadCatalog } from "@/lib/flow/catalog";
 import { StartCase } from "@/components/flow/start-case";
+import { StudentInterview } from "@/components/flow/student-interview";
 import { deleteDocument, loadSamples, saveAnswers } from "@/app/workspace/flow-actions";
 import type { Viewer } from "@/lib/auth";
 import { loadCase, type FullCase } from "@/lib/flow/case";
@@ -342,21 +343,41 @@ export async function FeedbackPage({ viewer }: { viewer: Viewer }) {
   );
 }
 
+/** Whether an AI interview's window is open now (a plain function: pages render once per request). */
+function aiWindow(i: NonNullable<FullCase["interview"]>) {
+  const now = Date.now();
+  return { open: now >= Date.parse(i.scheduled_at) && !!i.window_closes_at && now < Date.parse(i.window_closes_at), last: i.window_closes_at ? new Date(Date.parse(i.window_closes_at) - 60_000).toISOString() : null };
+}
+
 export async function InterviewPage({ viewer }: { viewer: Viewer }) {
   const c = await myCase(viewer);
   if (!c) return <NoCase title="Interview" />;
   const i = c.interview;
-  const modes = { built_in: "Built-in interview room", zoom: "Zoom", phone: "Phone" } as const;
+  const modes = { built_in: "Built-in interview room", zoom: "Zoom", phone: "Phone", ai: "AI interviewer" } as const;
+  const finished = ["report", "review", "decision", "credit", "closed"].includes(c.stage);
+  const attempts = i ? c.attempts.filter((a) => a.interview_id === i.id) : [];
+  const taken = attempts.some((a) => a.status === "completed");
+  const current = attempts.findLast((a) => ["checking", "ready"].includes(a.status));
+  const w = i?.mode === "ai" ? aiWindow(i) : null;
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Student · Interview" title="Your interview" lead="A conversation with two assessors about what you've learned. It's called the Discussion of Learning." />
-      {i ? (
+      <PageHeader eyebrow="Student · Interview" title="Your interview" lead="A conversation about what you've learned, based on your portfolio. It's called the Discussion of Learning." />
+      {i?.mode === "ai" && w ? (
+        <>
+          <Panel title={taken || i.status === "completed" ? "Taken" : "Ready to take"} tone={taken || i.status === "completed" ? undefined : "accent"} aside={<Badge tone={taken ? "success" : "info"} icon={<VideoFilled />}>{modes.ai}</Badge>}>
+            <p className="font-serif text-[24px] font-semibold leading-[30px]">{taken || i.status === "completed" ? "Thank you: your assessors have it" : `Take it by ${formatDate(w.last, { weekday: "long", month: "long", day: "numeric" })}`}</p>
+            <p className="mt-1 text-[14.5px] text-label-2">{i.duration_minutes} minutes · any time that suits you{w.last ? `, until 11:59 p.m. Pacific on ${formatDate(w.last, { month: "long", day: "numeric" })}` : ""}</p>
+            {!taken ? <p className="mt-4 text-[14.5px] leading-[21px]">An AI interviewer asks the questions your two assessors chose. They watch the recording afterwards and decide. Need more time, or an interview with a person instead? <Link href={`${base}/messages`} className="font-medium text-accent-text hover:underline">Message your advisor</Link>.</p> : null}
+          </Panel>
+          {!taken && i.status === "scheduled" ? <StudentInterview caseId={c.id} minutes={i.duration_minutes} open={w.open} closes={w.last ? formatDate(w.last, { month: "long", day: "numeric" }) : ""} resume={current ? { attempt: current.id, status: current.status, tries: current.id_tries, reasons: ((current.id_check as { reasons?: string[] } | null)?.reasons ?? []) } : null} /> : null}
+        </>
+      ) : i ? (
         <Panel title={i.status === "completed" ? "Completed" : "Booked"} tone={i.status === "scheduled" ? "accent" : undefined} aside={<Badge tone={i.status === "completed" ? "success" : "info"} icon={<VideoFilled />}>{modes[i.mode]}</Badge>}>
           <p className="font-serif text-[24px] font-semibold leading-[30px]">{formatDateTime(i.scheduled_at)}</p>
           <p className="mt-1 text-[14.5px] text-label-2">Pacific time · {i.duration_minutes} minutes</p>
           {i.status === "scheduled" ? <p className="mt-4 text-[14.5px] leading-[21px]">Your advisor joins first to confirm who you are. Have your photo ID ready. Need another time? <Link href={`${base}/messages`} className="font-medium text-accent-text hover:underline">Message your advisor</Link>.</p> : null}
         </Panel>
-      ) : <div className="card"><Empty title={["report", "review", "decision", "credit", "closed"].includes(c.stage) ? "Your interview is finished" : "Not booked yet"} icon={<VideoFilled className="size-6" />}>{["report", "review", "decision", "credit", "closed"].includes(c.stage) ? "" : "Your advisor books it once both assessors have read your portfolio."}</Empty></div>}
+      ) : <div className="card"><Empty title={finished ? "Your interview is finished" : "Not set up yet"} icon={<VideoFilled className="size-6" />}>{finished ? "" : "Your advisor sets it up once both assessors have agreed your interview questions."}</Empty></div>}
       <Panel title="How to prepare">
         <ul className="list-disc space-y-2 pl-5 text-[15px] leading-[23px]">
           <li>Read your portfolio again, and keep it beside you.</li>

@@ -9,6 +9,8 @@ import { loadRequests } from "@/lib/flow/requests";
 import { loadCatalog } from "@/lib/flow/catalog";
 import { Empty, Facts, Note, PageHeader, Panel, RowLink, StageBadge } from "@/components/flow/ui";
 import { ChecklistRead, CommentCard, FeedbackHistory, RatingTable, ReportText, cells, ratingHead, type Ctx } from "@/components/flow/views/shared";
+import { AttemptList, SetupInterview } from "@/components/flow/views/interview";
+import { daysFor } from "@/lib/flow/deadlines";
 import { addComment, tickChecklist } from "@/app/workspace/flow-actions";
 import type { Outputs } from "@/lib/ai/types";
 import type { Viewer } from "@/lib/auth";
@@ -65,7 +67,7 @@ export async function CaseloadPage({ viewer }: { viewer: Viewer }) {
 export async function BookingsPage({ viewer }: { viewer: Viewer }) {
   const db = await createClient();
   const cases = (await listCases(db)).filter((c) => c.advisorId === viewer.id);
-  const { data } = await db.from("interviews").select("id, case_id, scheduled_at, duration_minutes, mode, status, identity_status").neq("status", "cancelled").order("scheduled_at");
+  const { data } = await db.from("interviews").select("id, case_id, scheduled_at, duration_minutes, mode, status, identity_status, window_closes_at").neq("status", "cancelled").order("scheduled_at");
   const by = new Map(cases.map((c) => [c.id, c]));
   const rows = (data ?? []).filter((i) => by.has(i.case_id));
   const toBook = cases.filter((c) => c.stage === "interview" && !rows.some((i) => i.case_id === c.id && i.status === "scheduled"));
@@ -76,7 +78,7 @@ export async function BookingsPage({ viewer }: { viewer: Viewer }) {
     <div className="space-y-6">
       <PageHeader eyebrow="Advisor · Interview bookings" title="Interview bookings" lead="Book the student, both assessors and yourself. You join first to confirm the student's identity." />
       <List title="To book" empty="Nobody is waiting for a booking.">{toBook.map((c) => <RowLink key={c.id} href={`${base}/cases/${c.reference}?tab=interview`} title={c.student} detail={`${c.reference} · both assessors are ready`} aside={<Badge tone="warning">Book</Badge>} />)}</List>
-      <List title="Coming up" empty="No interviews booked.">{upcoming.map((i) => <RowLink key={i.id} href={link(i.case_id)} title={by.get(i.case_id)!.student} detail={`${formatDateTime(i.scheduled_at)} · ${i.duration_minutes} minutes · ${i.mode === "built_in" ? "interview room" : i.mode}`} aside={i.identity_status === "confirmed" ? <Badge tone="success">Identity confirmed</Badge> : <Badge>Identity to confirm</Badge>} />)}</List>
+      <List title="Coming up" empty="No interviews booked.">{upcoming.map((i) => <RowLink key={i.id} href={link(i.case_id)} title={by.get(i.case_id)!.student} detail={i.mode === "ai" ? `AI interview, open until ${formatDateTime(i.window_closes_at)} · ${i.duration_minutes} minutes` : `${formatDateTime(i.scheduled_at)} · ${i.duration_minutes} minutes · ${i.mode === "built_in" ? "interview room" : i.mode}`} aside={i.identity_status === "confirmed" ? <Badge tone="success">Identity confirmed</Badge> : i.mode === "ai" ? <Badge>AI checks identity</Badge> : <Badge>Identity to confirm</Badge>} />)}</List>
       <List title="Completed" empty="None yet.">{past.map((i) => <RowLink key={i.id} href={link(i.case_id)} title={by.get(i.case_id)!.student} detail={formatDateTime(i.scheduled_at)} aside={<StageBadge stage={by.get(i.case_id)!.stage} />} />)}</List>
     </div>
   );
@@ -207,28 +209,27 @@ export function ChecklistTab({ c, role, ai }: Ctx) {
   );
 }
 
-export function AdvisorInterviewTab({ c }: Ctx) {
+export async function AdvisorInterviewTab({ c }: Ctx) {
   const i = c.interview;
-  if (["intake", "readiness", "onboarding", "portfolio", "feedback", "approval", "assessment"].includes(c.stage)) return <Panel><Empty title="Not yet" icon={<VideoFilled className="size-6" />}>You book the interview once both assessors are ready. {c.stage === "assessment" ? "They're reading the portfolio now." : ""}</Empty></Panel>;
+  if (["intake", "readiness", "onboarding", "portfolio", "feedback", "approval", "assessment"].includes(c.stage)) return <Panel><Empty title="Not yet" icon={<VideoFilled className="size-6" />}>You set up the interview once both assessors have locked the questions. {c.stage === "assessment" ? "They're preparing now." : ""}</Empty></Panel>;
+  const ai = i?.mode === "ai";
+  const { data: w } = await (await createClient()).from("workflow_settings").select("deadlines").maybeSingle();
   return (
     <div className="space-y-6">
-      {i ? <Panel title={i.status === "completed" ? "Interview completed" : "Interview booked"} aside={<Badge tone={i.status === "completed" ? "success" : "info"} icon={<CalendarFilled />}>{i.status}</Badge>}><Facts items={[["When", `${formatDateTime(i.scheduled_at)} Pacific`], ["Length", `${i.duration_minutes} minutes`], ["How", i.mode === "built_in" ? "Built-in interview room" : i.mode === "zoom" ? "Zoom" : "Phone"], ["Who", [c.student?.full_name, ...c.assessors.map((a) => a.name), c.advisor?.full_name].filter(Boolean).join(", ")], ["Identity", i.identity_status === "confirmed" ? `Confirmed: ${i.identity_method ?? ""}` : i.identity_status === "unable" ? "Could not be confirmed" : "Not confirmed yet"]]} /></Panel> : null}
+      {i ? <Panel title={i.status === "completed" ? "Interview completed" : ai ? "AI interview" : "Interview booked"} aside={<Badge tone={i.status === "completed" ? "success" : "info"} icon={<CalendarFilled />}>{i.status === "scheduled" ? (ai ? "open" : "booked") : i.status}</Badge>}>
+        <Facts items={ai ? [["Window", `${formatDateTime(i.scheduled_at)} to ${formatDateTime(i.window_closes_at)} Pacific`], ["Length", `${i.duration_minutes} minutes`], ["How", "The student takes it on their portal, with the AI interviewer"], ["Identity", i.identity_status === "confirmed" ? `Confirmed: ${i.identity_method ?? ""}` : i.identity_status === "unable" ? "The AI check didn't pass" : "Checked by AI when the student starts"]]
+          : [["When", `${formatDateTime(i.scheduled_at)} Pacific`], ["Length", `${i.duration_minutes} minutes`], ["How", i.mode === "built_in" ? "Built-in interview room" : i.mode === "zoom" ? "Zoom" : "Phone"], ["Who", [c.student?.full_name, ...c.assessors.map((a) => a.name), c.advisor?.full_name].filter(Boolean).join(", ")], ["Identity", i.identity_status === "confirmed" ? `Confirmed: ${i.identity_method ?? ""}` : i.identity_status === "unable" ? "Could not be confirmed" : "Not confirmed yet"]]} />
+        {ai ? <div className="mt-5 border-t border-separator pt-4"><AttemptList c={c} /></div> : null}
+      </Panel> : null}
       {c.stage === "interview" ? (
         <>
-          {i && i.identity_status !== "confirmed" ? (
+          {i && !ai && i.identity_status !== "confirmed" ? (
             <Panel title="Confirm the student's identity" tone="accent">
-              <p className="mb-4 text-[14.5px] leading-[21px] text-label-2">Join first and check the photo ID against the person on the call, or review their identity check. A person always decides. <Link href="/testing" className="font-medium text-accent-text hover:underline">Identity checks</Link></p>
+              <p className="mb-4 text-[14.5px] leading-[21px] text-label-2">Join first and check the photo ID against the person on the call. A person decides for interviews with a person.</p>
               <StepForm name="identity" values={{ case: c.id }} className="space-y-3"><Field label="How you confirmed it"><Select name="method"><option>Photo ID on the call</option><option>Identity check reviewed</option><option>Photo ID and identity check</option></Select></Field><div className="flex flex-wrap gap-2"><Submit name="decision" value="confirmed">Identity confirmed</Submit><Submit name="decision" value="unable" variant="neutral">Couldn&rsquo;t confirm</Submit></div></StepForm>
             </Panel>
           ) : null}
-          <Panel title={i ? "Change the booking" : "Book the interview"} tone={i ? undefined : "accent"}>
-            <StepForm name="book" values={{ case: c.id }} className="grid gap-4 sm:grid-cols-2">
-              <Field label="Date and time (Pacific)"><Input type="datetime-local" name="at" required /></Field>
-              <Field label="Length"><Select name="minutes" defaultValue="90"><option value="60">60 minutes</option><option value="90">90 minutes</option><option value="120">2 hours</option></Select></Field>
-              <Field label="How"><Select name="mode"><option value="built_in">Built-in interview room</option><option value="zoom">Zoom</option><option value="phone">Phone</option></Select></Field>
-              <div className="flex items-end"><Submit variant={i ? "neutral" : "primary"}>{i ? "Rebook" : "Book interview"}</Submit></div>
-            </StepForm>
-          </Panel>
+          <SetupInterview c={c} windowDays={daysFor(w?.deadlines, "window")} />
         </>
       ) : null}
     </div>

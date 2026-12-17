@@ -52,11 +52,11 @@ This is the human-led interview inside each case (stage `interview` in [19](19-f
    The student, the advisor and the assessors each get a task (`advisor_book_interview`).
 5. **On the day,** the advisor confirms identity. The assessors see the chosen questions under each competency and take per-competency notes, which save as they type. Then they mark the interview completed, and final ratings follow.
 
-**Known gaps** (found 2026-12-16):
-- **Clashing choices:** the single shared "Chosen" switch has no agreement step, so a click by either assessor overrides the other's.
-- **No locked list:** the questions are never locked, and they can still change during the interview stage.
-- **General questions go missing:** a chosen **General** question (not tied to a competency) never appears on the assessors' Interview tab. This is a bug.
-- **No room behind the label:** "Built-in interview room" is only a label, with no room in the case flow yet.
+**Known gaps** (found 2026-12-16; the first three fixed 2026-12-17 by the question board, see [21](21-question-board-and-ai-interview.md)):
+- ~~**Clashing choices:** the single shared "Chosen" switch has no agreement step.~~ Each question now has a place (chair, writer, reserve, general, ice-breaker), and both assessors lock.
+- ~~**No locked list.**~~ Questions can't change once both have locked (only the office can reopen them, before the interview).
+- ~~**General questions go missing** on the Interview tab.~~ Fixed: the Interview tab shows the locked script in order.
+- **No room behind the label:** "Built-in interview room" is only a label, with no room in the case flow. New bookings offer Zoom or phone; the AI interview is the built-in option.
 
 ## 3. The AI interview lab (built)
 
@@ -252,7 +252,9 @@ We stay on Google directly.
 - **Synthetic data only.** No real student material goes to the lab (CLAUDE.md working rules).
 - **Retention:** no retention period is set yet; it needs the stakeholders' answer to Q-INT-2.
 
-## 7. Bringing the AI interview into the case (proposal)
+## 7. Bringing the AI interview into the case (proposal; built for synthetic data 2026-12-17)
+
+**Update 2026-12-17:** the project lead decided to build this path, with one change: the ID check is done by AI **with no person approving it** (below 30% confidence the student waits, sees why, and can explain; the advisor reschedules). It is built and tested with synthetic data: [21-question-board-and-ai-interview.md](21-question-board-and-ai-interview.md) §5–7. Still to settle with the department before real students: the questions below. The AI notes on "moments worth watching" (step 4) and the integrity meters are not yet run on case interviews.
 
 Recommended form: **variant I-3, AI asks and assessors review the recording**, with people still making every judgement. It needs Q-INT-1, Q-INT-2 and Q-INT-4 answered first. I-4 (AI asks and AI assesses) is **not** recommended.
 

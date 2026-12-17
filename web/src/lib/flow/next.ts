@@ -33,6 +33,12 @@ export function nextStep(c: FullCase): Next {
     }
     case "interview":
       if (!c.interview) return a("Set up the interview", "interview");
+      if (c.interview.mode === "ai") {
+        const tries = c.attempts.filter((x) => x.interview_id === c.interview!.id);
+        if (tries.some((x) => x.status === "completed")) return p("Watch the AI interview, then mark it completed", "interview");
+        if (tries.at(-1)?.status === "id_failed") return a("Read the student's note about the ID check, then reopen the interview", "interview");
+        return s("Take the AI interview", "interview");
+      }
       if (c.interview.identity_status !== "confirmed") return a("Confirm the student's identity at the interview", "interview");
       return p("Hold the interview, then mark it completed", "interview");
     case "report":
