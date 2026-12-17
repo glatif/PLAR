@@ -5,6 +5,7 @@ import { AiPanel } from "@/components/flow/ai-panel";
 import { CaseList } from "@/components/flow/case-list";
 import { Field, Select, StepForm, Submit, Textarea } from "@/components/flow/form";
 import { Empty, Facts, Meter, Note, PageHeader, Panel, RowLink } from "@/components/flow/ui";
+import { QuestionBoard } from "@/components/flow/views/board";
 import { List } from "@/components/flow/views/advisor";
 import { AwardFields } from "@/components/flow/views/assessor";
 import { ChecklistRead, RatingTable, RatingsCompare, ReportText, ScaleNote, cells, concernLabel, ratingHead, type Ctx } from "@/components/flow/views/shared";
@@ -185,6 +186,14 @@ export async function ApprovalTab({ c, role, ai }: Ctx) {
       <ChecklistRead c={c} />
     </div>
   );
+}
+
+export async function OfficeQuestionsTab(ctx: Ctx) {
+  const { c, role } = ctx;
+  const both = c.assessors.length === 2 && c.assessors.every((a) => c.sheets.some((s) => s.assessor_id === a.id && s.submitted_at));
+  if (!both) return <Panel><Empty title="Not open yet">The question board opens once both assessors have submitted their ratings. {c.stage === "assessment" ? `${c.ratedCount ?? 0} of 2 have.` : ""}</Empty></Panel>;
+  const holds = await holdings(role);
+  return <QuestionBoard {...ctx} mode="office" canSettle={holds("settle")} />;
 }
 
 export function OfficeRatingsTab({ c }: Ctx) {

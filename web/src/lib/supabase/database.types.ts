@@ -1237,7 +1237,9 @@ export type Database = {
           chosen: boolean
           created_at: string
           criterion_id: string | null
+          discuss: boolean
           id: string
+          slot: string | null
           source: string
         }
         Insert: {
@@ -1247,7 +1249,9 @@ export type Database = {
           chosen?: boolean
           created_at?: string
           criterion_id?: string | null
+          discuss?: boolean
           id?: string
+          slot?: string | null
           source?: string
         }
         Update: {
@@ -1257,7 +1261,9 @@ export type Database = {
           chosen?: boolean
           created_at?: string
           criterion_id?: string | null
+          discuss?: boolean
           id?: string
+          slot?: string | null
           source?: string
         }
         Relationships: [
@@ -1430,6 +1436,122 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "plan_courses_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "cases"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      prep_boards: {
+        Row: {
+          case_id: string
+          due_on: string | null
+          meeting_at: string | null
+          meeting_by: string | null
+          meeting_link: string | null
+          meeting_note: string | null
+          settle_note: string | null
+          settle_reason: string | null
+          settle_requested_at: string | null
+          settle_requested_by: string | null
+          settled_at: string | null
+          settled_by: string | null
+          updated_at: string
+        }
+        Insert: {
+          case_id: string
+          due_on?: string | null
+          meeting_at?: string | null
+          meeting_by?: string | null
+          meeting_link?: string | null
+          meeting_note?: string | null
+          settle_note?: string | null
+          settle_reason?: string | null
+          settle_requested_at?: string | null
+          settle_requested_by?: string | null
+          settled_at?: string | null
+          settled_by?: string | null
+          updated_at?: string
+        }
+        Update: {
+          case_id?: string
+          due_on?: string | null
+          meeting_at?: string | null
+          meeting_by?: string | null
+          meeting_link?: string | null
+          meeting_note?: string | null
+          settle_note?: string | null
+          settle_reason?: string | null
+          settle_requested_at?: string | null
+          settle_requested_by?: string | null
+          settled_at?: string | null
+          settled_by?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prep_boards_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: true
+            referencedRelation: "cases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prep_boards_meeting_by_fkey"
+            columns: ["meeting_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prep_boards_settle_requested_by_fkey"
+            columns: ["settle_requested_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prep_boards_settled_by_fkey"
+            columns: ["settled_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      prep_comments: {
+        Row: {
+          author_id: string | null
+          body: string
+          case_id: string
+          created_at: string
+          id: string
+        }
+        Insert: {
+          author_id?: string | null
+          body: string
+          case_id: string
+          created_at?: string
+          id?: string
+        }
+        Update: {
+          author_id?: string | null
+          body?: string
+          case_id?: string
+          created_at?: string
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prep_comments_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prep_comments_case_id_fkey"
             columns: ["case_id"]
             isOneToOne: false
             referencedRelation: "cases"
@@ -1621,6 +1743,7 @@ export type Database = {
       rating_sheets: {
         Row: {
           assessor_id: string
+          board_seen_at: string | null
           case_id: string
           estimate_lower: number | null
           estimate_upper: number | null
@@ -1630,6 +1753,7 @@ export type Database = {
         }
         Insert: {
           assessor_id: string
+          board_seen_at?: string | null
           case_id: string
           estimate_lower?: number | null
           estimate_upper?: number | null
@@ -1639,6 +1763,7 @@ export type Database = {
         }
         Update: {
           assessor_id?: string
+          board_seen_at?: string | null
           case_id?: string
           estimate_lower?: number | null
           estimate_upper?: number | null
@@ -1904,6 +2029,7 @@ export type Database = {
       }
       workflow_settings: {
         Row: {
+          deadlines: Json
           holders: Json
           id: number
           portfolio_weeks: number
@@ -1911,6 +2037,7 @@ export type Database = {
           updated_by: string | null
         }
         Insert: {
+          deadlines?: Json
           holders?: Json
           id?: number
           portfolio_weeks?: number
@@ -1918,6 +2045,7 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
+          deadlines?: Json
           holders?: Json
           id?: number
           portfolio_weeks?: number
@@ -1939,6 +2067,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      board_place_question: { Args: { p_question: string; p_slot: string }; Returns: undefined }
+      board_flag_question: { Args: { p_discuss: boolean; p_question: string }; Returns: undefined }
+      board_seen: { Args: { p_case: string }; Returns: undefined }
+      assessor_lock_questions: { Args: { p_case: string }; Returns: undefined }
+      assessor_unlock_questions: { Args: { p_case: string }; Returns: undefined }
+      assessor_plan_meeting: { Args: { p_at: string | null; p_case: string; p_link: string; p_note: string }; Returns: undefined }
+      assessor_ask_settle: { Args: { p_case: string; p_reason: string }; Returns: undefined }
+      office_settle_questions: { Args: { p_case: string; p_note: string }; Returns: undefined }
+      office_reopen_questions: { Args: { p_case: string; p_reason: string }; Returns: undefined }
       admin_ai_usage: {
         Args: never
         Returns: {

@@ -71,7 +71,7 @@ ORDER = ["intake", "readiness", "onboarding", "portfolio", "feedback", "approval
 COUNTS = dict(intake=3, readiness=4, onboarding=3, portfolio=7, feedback=4, approval=3, assessment=4, interview=3, report=3, review=3, decision=3, credit=2, closed=10)
 START = dict(intake=(1, 6), readiness=(6, 16), onboarding=(14, 24), portfolio=(24, 66), feedback=(28, 58), approval=(38, 62), assessment=(40, 68), interview=(46, 72), report=(50, 76), review=(54, 80), decision=(60, 82), credit=(66, 86), closed=(80, 91))
 ADV = ["advisor", "advisor2", "adv3", "adv4"]; PAIRS = [("jordan", "kai"), ("kai", "jordan"), ("as3", "as6"), ("as4", "as5"), ("as6", "jordan"), ("kai", "as8"), ("as7", "as3"), ("as8", "as5")]
-rows = {t: [] for t in "cases case_courses plan_courses questionnaire_responses documents feedback_rounds feedback_comments checklist_items messages extensions case_decisions case_assessors rating_sheets ratings interview_questions interview_notes interviews final_ratings case_awards reports concerns ai_runs case_events tasks".split()}
+rows = {t: [] for t in "cases case_courses plan_courses questionnaire_responses documents feedback_rounds feedback_comments checklist_items messages extensions case_decisions case_assessors rating_sheets ratings interview_questions interview_notes interviews final_ratings case_awards reports concerns ai_runs case_events tasks prep_boards prep_comments".split()}
 names = list(zip(T.FIRST, T.LAST)); R.shuffle(names)
 CHECK = [("cover", "Cover letter: addressed, dated, states the credit request and the student number"), ("resume", "Resume: dated and in order, gaps explained, formal education split into applied and not applied"), ("complete", "Demonstration of Learning covers every learning outcome (or competency)"),
          ("learning", "Writing shows learning, not only experience"), ("evidence_count", "Evidence supports each outcome (usually 16 to 24 pieces, 30 at most, in up to 10 PDFs)"), ("evidence_why", "Every piece of evidence says what it is, the student's part, and why it is included"),
@@ -258,7 +258,7 @@ def build(stage, n, opts=None):
     if at("interview") or (o.get("chair_done", True) and o.get("writer_done", True)):
         ev(c, "assessment", "Both assessors have submitted", max(t["assessment"] - 6, 0), wr, "staff")
         for k in crits[:8]:
-            for who in (ch, wr): rows["interview_questions"].append(dict(case_id=c["id"], criterion_id=k["id"], author_id=who, body=f"Thinking about {k['title'].lower()}, " + ("what would you do differently now, and why?" if who == ch else "can you tell us about a time your first approach didn't work?"), source="assessor" if who == ch else "bank", chosen=at("interview")))
+            for who in (ch, wr): rows["interview_questions"].append(dict(case_id=c["id"], criterion_id=k["id"], author_id=who, body=f"Thinking about {k['title'].lower()}, " + ("what would you do differently now, and why?" if who == ch else "can you tell us about a time your first approach didn't work?"), source="assessor" if who == ch else "bank", chosen=at("interview"), slot=("chair" if who == ch else "writer") if at("interview") else None))
     if at("interview") and n % 2 == 0:
         ai(c, "evidence_map", "panel", dict(criteria=[], notes=["Two passages describe the task without saying what was learned."]), wr, t["assessment"] - 2)
         ai(c, "questions", "panel", dict(questions=[dict(criterion_code=crits[0]["code"], body="Can you tell us about a time this approach didn't work?", why="The portfolio only shows it working.")]), ch, max(t["interview"] + 1, 0))
@@ -266,7 +266,8 @@ def build(stage, n, opts=None):
         for who, d, r in ((ch, o.get("chair_done", True), "Chair"), (wr, o.get("writer_done", True), "Writer")):
             if not d: task(c, who, "rate", f"{sname} · Rate the portfolio", f"{r} · private until you both submit", "ready", 6)
         if o.get("chair_done", True) and o.get("writer_done", True):
-            for who in (ch, wr): task(c, who, "prepare", f"{sname} · Compare and prepare questions", "You can both see each other's ratings now", "ready", 4, True)
+            for who in (ch, wr): task(c, who, "prepare", f"{sname} · Agree and lock the interview questions", "The question board is open: you can both see each other's ratings now", "ready", 4, True)
+            rows["prep_boards"].append(dict(case_id=c["id"], due_on=day(4)))
         return c
     ev(c, "interview", "Ready for your interview", t["interview"], ch)
     booked = o.get("booked", True)

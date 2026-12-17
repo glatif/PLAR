@@ -8,7 +8,7 @@ import { PageHeader, Panel, StageBadge, StageTrack, Tabs } from "@/components/fl
 import { Activity, CaseFacts, ConcernForm, Decisions, Messages, PlanTab, PortfolioTab, ReadinessTab, FeedbackHistory, type Ctx } from "@/components/flow/views/shared";
 import { AdvisorInterviewTab, AdvisorResultTab, AddComment, ChecklistTab, ExtensionPanel, FeedbackTab, OnboardingPanel } from "@/components/flow/views/advisor";
 import { AssessorInterviewTab, ConsensusTab, PrepareTab, ReportTab, WorksheetTab } from "@/components/flow/views/assessor";
-import { ApprovalTab, DecisionTab, OfficeRatingsTab, OfficeReportTab, holdings } from "@/components/flow/views/office";
+import { ApprovalTab, DecisionTab, OfficeQuestionsTab, OfficeRatingsTab, OfficeReportTab, holdings } from "@/components/flow/views/office";
 import type { Viewer } from "@/lib/auth";
 import type { RoleSlug } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
@@ -25,7 +25,7 @@ const EDITABLE = ["intake", "readiness", "onboarding", "portfolio", "feedback"];
 const tabsFor: Record<string, [string, string][]> = {
   advisor: [["overview", "Overview"], ["plan", "Credit room"], ["readiness", "Readiness"], ["portfolio", "Portfolio"], ["feedback", "Feedback"], ["checklist", "Checklist"], ["interview", "Interview"], ["result", "Report and credit"], ["messages", "Messages"]],
   assessor: [["overview", "Overview"], ["plan", "Plan"], ["portfolio", "Portfolio"], ["worksheet", "Worksheet"], ["prepare", "Compare and prepare"], ["interview", "Interview"], ["consensus", "Final ratings"], ["report", "Report"]],
-  manager: [["overview", "Overview"], ["plan", "Credit room"], ["readiness", "Readiness"], ["portfolio", "Portfolio"], ["feedback", "Feedback"], ["approval", "Approval"], ["ratings", "Ratings"], ["report", "Report"], ["decision", "Decision"]],
+  manager: [["overview", "Overview"], ["plan", "Credit room"], ["readiness", "Readiness"], ["portfolio", "Portfolio"], ["feedback", "Feedback"], ["approval", "Approval"], ["ratings", "Ratings"], ["questions", "Questions"], ["report", "Report"], ["decision", "Decision"]],
 };
 tabsFor.director = tabsFor.manager;
 
@@ -41,7 +41,7 @@ export async function CasePage({ viewer, role, reference, search }: { viewer: Vi
   const ctx: Ctx = { c, viewer, role, base, ai: await aiOn() };
   const next = nextStep(c);
   const holds = ["manager", "director"].includes(role) ? await holdings(role) : null;
-  const officeStep: Record<string, string> = { approval: c.approved_at ? "assign" : "approve", report: "review", decision: c.award?.decided_at ? "release" : "decide" };
+  const officeStep: Record<string, string> = { approval: c.approved_at ? "assign" : "approve", report: "review", decision: c.award?.decided_at ? "release" : "decide", questions: "settle" };
   const mine = holds ? (next.who === "manager" || next.who === "director") && holds(officeStep[next.tab] ?? "") : next.who === role;
   const nextTab = tabs.some(([k]) => k === next.tab) ? next.tab : "overview";
   // Staff see whether the student has used their temporary password; the case's advisor can correct the details.
@@ -116,6 +116,7 @@ async function Body({ ctx, tab, docId }: { ctx: Ctx; tab: string; docId?: string
     case "consensus": return <ConsensusTab {...ctx} />;
     case "approval": return <ApprovalTab {...ctx} />;
     case "ratings": return <OfficeRatingsTab {...ctx} />;
+    case "questions": return <OfficeQuestionsTab {...ctx} />;
     case "decision": return <DecisionTab {...ctx} />;
     case "interview": return role === "advisor" ? <AdvisorInterviewTab {...ctx} /> : <AssessorInterviewTab {...ctx} />;
     case "result": return <AdvisorResultTab {...ctx} />;

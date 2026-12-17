@@ -266,7 +266,7 @@ await open(manager, `/workspace/manager/cases/${REF}?tab=ratings`);
 await film(manager, "ratings-private");
 ok("the manager can't see ratings while one is out", /Still private/.test(await body(manager)));
 await tab(writer, "assessor", "prepare");
-ok("the writer can't see the chair's ratings yet", /Opens when you've both submitted/.test(await body(writer)) && !/side by side/.test(await body(writer)));
+ok("the writer can't see the chair's ratings yet", /board opens when you've both submitted/.test(await body(writer)) && !/side by side/.test(await body(writer)));
 await rate(writer, ["S", "S", "S", "S", "O", "I", "S", "S", "S", "I", "S", "S", "S"]);
 await press(writer, "Submit my ratings", "Your ratings are submitted");
 await tab(writer, "assessor", "prepare");
@@ -274,16 +274,18 @@ ok("both see both now", /side by side/.test(await body(writer)));
 const q = await ai(writer, "Interview questions");
 await button(writer, "Add").click(); await writer.waitForTimeout(2500);
 await button(writer, "Add").click(); await writer.waitForTimeout(2500);
-const choose = await writer.getByRole("button", { name: "Use this question" }).count();
-for (let i = 0; i < Math.min(choose, 2); i += 1) { await writer.getByRole("button", { name: "Use this question" }).first().click(); await writer.waitForTimeout(2000); }
+// The question board: the first two questions become the chair's and the writer's, then each locks.
+const slots = writer.locator("main select[name=slot]");
+for (const [i, slot] of (["chair", "writer"] as const).entries()) if ((await slots.count()) > i) { await slots.nth(i).selectOption(slot); await autosaved(writer); }
 await shot(writer, "assessor-prepare");
 await film(writer, "prepare-compare");
 await film(writer, "prepare-questions-ai", aiPanel(writer, "Interview questions"));
-await film(writer, "prepare-questions", writer.locator("main h2", { hasText: /^Interview questions$/ }));
+await film(writer, "prepare-questions", writer.locator("main h2", { hasText: /^3\. Questions for each/ }));
 void q;
-await press(writer, "I’m ready", "You’re ready.");
+await press(writer, "Lock the final questions", "You locked them");
 await tab(chair, "assessor", "prepare");
-await press(chair, "I’m ready").catch(() => {});
+ok("the chair sees the writer's lock", /has locked them/.test(await body(chair)));
+await press(chair, "Lock the final questions", "Both assessors locked the questions").catch(() => {});
 
 }
 if (from <= 11) {

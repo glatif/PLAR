@@ -443,7 +443,7 @@ export function ScaleNote({ c }: { c: FullCase }) {
 }
 
 export function Decisions({ c }: { c: FullCase }) {
-  const label: Record<string, string> = { credit_room: "Credit room", recommendation: "Recommendation", student_choice: "Student's choice", approval: "Approval", assignment: "Assessors assigned", report_review: "Report review", final: "Final decision", release: "Result released" };
+  const label: Record<string, string> = { credit_room: "Credit room", recommendation: "Recommendation", student_choice: "Student's choice", approval: "Approval", assignment: "Assessors assigned", report_review: "Report review", final: "Final decision", release: "Result released", questions: "Interview questions", interview: "Interview" };
   if (!c.decisions.length) return null;
   return <Panel title="Decisions on record"><ol className="space-y-3">{[...c.decisions].reverse().map((d) => <li key={d.id}><p className="text-[14.5px]"><strong>{label[d.kind]}:</strong> {d.decision.replace("_", " ")} <span className="text-label-2">· {d.person?.full_name ?? "PLAR"}, {formatWhen(d.created_at)}</span></p>{d.reason ? <p className="text-[14px] leading-[20px] text-label-2">{d.reason}</p> : null}</li>)}</ol></Panel>;
 }

@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getViewer } from "@/lib/auth";
 import caseStudy from "@/lib/flow/case-study.json";
 import type { Json } from "@/lib/supabase/database.types";
+import { DEADLINES } from "@/lib/flow/deadlines";
 
 // Every button in the flow. Each step calls one database function that checks who is acting and whether the
 // case is at that step; saving a draft is a plain write that row-level security allows or refuses.
@@ -47,7 +48,14 @@ const steps: Record<string, { run: (db: Db, f: FormData) => Reply; done: string 
   assign: { done: "Assessors assigned.", run: (db, f) => db.rpc("office_assign", { p_case: id(f), p_chair: s(f, "chair"), p_writer: s(f, "writer"), p_note: s(f, "note") }) },
   reassign: { done: "Assessors changed. Anyone new has a task to rate the portfolio.", run: (db, f) => db.rpc("office_reassign", { p_case: id(f), p_chair: s(f, "chair"), p_writer: s(f, "writer"), p_note: s(f, "note") }) },
   submit_ratings: { done: "Your ratings are submitted.", run: (db, f) => db.rpc("assessor_submit_ratings", { p_case: id(f) }) },
-  ready: { done: "Marked as ready.", run: (db, f) => db.rpc("assessor_ready", { p_case: id(f) }) },
+  ready: { done: "Locked.", run: (db, f) => db.rpc("assessor_lock_questions", { p_case: id(f) }) },
+  lock_questions: { done: "Locked. Once you've both locked, the advisor sets up the interview.", run: (db, f) => db.rpc("assessor_lock_questions", { p_case: id(f) }) },
+  unlock_questions: { done: "Your lock is taken back.", run: (db, f) => db.rpc("assessor_unlock_questions", { p_case: id(f) }) },
+  plan_meeting: { done: "Meeting saved. Your co-assessor has a task to look at it.", run: (db, f) => db.rpc("assessor_plan_meeting", { p_case: id(f), p_at: s(f, "at") ? pacific(s(f, "at")) : null, p_link: s(f, "link"), p_note: s(f, "note") }) },
+  clear_meeting: { done: "Meeting cancelled.", run: (db, f) => db.rpc("assessor_plan_meeting", { p_case: id(f), p_at: null, p_link: "", p_note: "" }) },
+  ask_settle: { done: "Sent to the office.", run: (db, f) => db.rpc("assessor_ask_settle", { p_case: id(f), p_reason: s(f, "reason") }) },
+  settle_questions: { done: "Settled and locked. The advisor sets up the interview next.", run: (db, f) => db.rpc("office_settle_questions", { p_case: id(f), p_note: s(f, "note") }) },
+  reopen_questions: { done: "Reopened. The assessors have a task to agree and lock again.", run: (db, f) => db.rpc("office_reopen_questions", { p_case: id(f), p_reason: s(f, "reason") }) },
   book: { done: "Interview booked.", run: (db, f) => db.rpc("advisor_book_interview", { p_case: id(f), p_at: pacific(s(f, "at")), p_mode: s(f, "mode") as "built_in" | "zoom" | "phone", p_minutes: n(f, "minutes") || 90 }) },
   identity: { done: "Recorded.", run: (db, f) => db.rpc("advisor_confirm_identity", { p_case: id(f), p_status: s(f, "decision"), p_method: s(f, "method") }) },
   complete_interview: { done: "Interview completed.", run: (db, f) => db.rpc("assessor_complete_interview", { p_case: id(f) }) },
@@ -169,7 +177,32 @@ export async function addQuestion(_p: StepState, f: FormData): Promise<StepState
 
 export async function updateQuestion(_p: StepState, f: FormData): Promise<StepState> {
   if (s(f, "action") === "delete") return write((db) => db.from("interview_questions").delete().eq("id", s(f, "question")), "Removed.");
-  return write((db) => db.from("interview_questions").update({ chosen: yes(f, "chosen") }).eq("id", s(f, "question")));
+  if (!s(f, "body")) return { error: "The question can't be empty." };
+  return write((db) => db.from("interview_questions").update({ body: s(f, "body") }).eq("id", s(f, "question")));
+}
+
+// --- the question board -----------------------------------------------------------
+/** Where a question goes on the board: chair, writer, reserve, general, icebreaker, or "" to leave it out. */
+export async function placeQuestion(_p: StepState, f: FormData): Promise<StepState> {
+  return write((db) => db.rpc("board_place_question", { p_question: s(f, "question"), p_slot: s(f, "slot") }));
+}
+
+export async function flagQuestion(_p: StepState, f: FormData): Promise<StepState> {
+  return write((db) => db.rpc("board_flag_question", { p_question: s(f, "question"), p_discuss: yes(f, "discuss") }), yes(f, "discuss") ? "Flagged to discuss." : "Flag cleared.");
+}
+
+export async function addBoardComment(_p: StepState, f: FormData): Promise<StepState> {
+  if (!s(f, "body")) return { error: "Write the comment first." };
+  return write((db) => db.from("prep_comments").insert({ case_id: id(f), body: s(f, "body").slice(0, 2000) }), "Posted.");
+}
+
+export async function deleteBoardComment(_p: StepState, f: FormData): Promise<StepState> {
+  return write((db) => db.from("prep_comments").delete().eq("id", s(f, "comment")), "Removed.");
+}
+
+/** "I have the board open", every few seconds while it is. No refresh: the board refreshes itself. */
+export async function boardSeen(caseId: string) {
+  await (await createClient()).rpc("board_seen", { p_case: caseId });
 }
 
 export async function saveNote(_p: StepState, f: FormData): Promise<StepState> {
@@ -193,9 +226,10 @@ export async function saveAiSettings(_p: StepState, f: FormData): Promise<StepSt
 
 export async function saveWorkflow(_p: StepState, f: FormData): Promise<StepState> {
   const viewer = await getViewer();
-  const holders = Object.fromEntries(["approve", "assign", "review", "decide", "release"].map((k) => [k, all(f, k)]));
+  const holders = Object.fromEntries(["approve", "assign", "review", "decide", "release", "settle"].map((k) => [k, all(f, k)]));
   if (Object.values(holders).some((h) => !h.length)) return { error: "Every step needs at least one role." };
-  return write((db) => db.from("workflow_settings").update({ holders, portfolio_weeks: Math.min(52, Math.max(1, n(f, "weeks") || 24)), updated_by: viewer!.id, updated_at: new Date().toISOString() }).eq("id", 1), "Workflow saved.");
+  const deadlines = Object.fromEntries(DEADLINES.map(([k, , , fallback]) => [k, Math.min(120, Math.max(1, n(f, `days_${k}`) || fallback))]));
+  return write((db) => db.from("workflow_settings").update({ holders, deadlines, portfolio_weeks: Math.min(52, Math.max(1, n(f, "weeks") || 24)), updated_by: viewer!.id, updated_at: new Date().toISOString() }).eq("id", 1), "Workflow saved.");
 }
 
 // --- advisors add students ----------------------------------------------------

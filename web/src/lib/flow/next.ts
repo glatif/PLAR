@@ -25,9 +25,14 @@ export function nextStep(c: FullCase): Next {
     case "feedback":
       return round?.kind === "final" ? a("Finish the checklist, then send for approval", "checklist") : a(round?.kind === "second" ? "Give the second, shorter round of feedback" : "Give the first, detailed round of feedback", "feedback");
     case "approval": return c.approved_at ? m("Choose the two assessors", "approval") : m("Approve the portfolio for assessment", "approval");
-    case "assessment": return (c.ratedCount ?? 0) < 2 ? p("Rate the portfolio, each privately", "worksheet") : p("Compare ratings and prepare the interview questions", "prepare");
+    case "assessment": {
+      if ((c.ratedCount ?? 0) < 2 && !c.board) return p("Rate the portfolio, each privately", "worksheet");
+      if (c.board?.settle_requested_at && !c.board.settled_at) return m("Settle the interview questions", "questions");
+      const late = c.board?.due_on && c.board.due_on < new Date().toISOString().slice(0, 10) ? " (overdue)" : "";
+      return p(`Agree and lock the interview questions${late}`, "prepare");
+    }
     case "interview":
-      if (!c.interview) return a("Book the interview", "interview");
+      if (!c.interview) return a("Set up the interview", "interview");
       if (c.interview.identity_status !== "confirmed") return a("Confirm the student's identity at the interview", "interview");
       return p("Hold the interview, then mark it completed", "interview");
     case "report":

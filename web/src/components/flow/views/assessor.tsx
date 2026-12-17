@@ -1,10 +1,11 @@
 import { Plus } from "lucide-react";
 import { AiBadge, Badge } from "@/components/ui/badge";
-import { AlertFilled, CheckCircleFilled, LockFilled, VideoFilled } from "@/components/ui/filled-icons";
+import { AlertFilled, LockFilled, VideoFilled } from "@/components/ui/filled-icons";
 import { AiPanel } from "@/components/flow/ai-panel";
 import { Field, Input, Select, StepForm, Submit, Textarea } from "@/components/flow/form";
 import { Empty, Facts, Note, PageHeader, Panel, RowLink, StageBadge } from "@/components/flow/ui";
 import { List } from "@/components/flow/views/advisor";
+import { QuestionBoard, interviewScript } from "@/components/flow/views/board";
 import { RatingsCompare, RatingTable, ReportText, ScaleNote, cells, levelsOf, ratingHead, ratingWords, type Ctx } from "@/components/flow/views/shared";
 import { addQuestion, saveFinal, saveNote, saveRating, saveSheet, updateQuestion } from "@/app/workspace/flow-actions";
 import type { Outputs } from "@/lib/ai/types";
@@ -140,11 +141,10 @@ function Questions({ c, viewer, edit }: { c: FullCase; viewer: Viewer; edit: boo
   return (
     <>
       {suggestions.length && edit ? <Panel title="AI suggestions"><ul className="space-y-3">{suggestions.map((q, i) => { const k = c.criteria.find((x) => x.code === q.criterion_code); return <li key={i} className="flex items-start gap-3 rounded-md bg-ai-subtle p-3.5"><div className="min-w-0 flex-1"><p className="text-[15px] leading-[21px]">{q.body}</p><p className="mt-1 text-[13px] text-label-2">{k ? criterionLabel(c, k.id) : ""} · {q.why}</p></div><StepForm action={addQuestion} values={{ case: c.id, criterion: k?.id, body: q.body, source: "ai" }} quiet><Submit size="sm" variant="bordered" className="h-9"><Plus className="size-4" />Add</Submit></StepForm></li>; })}</ul></Panel> : null}
-      <Panel title="Interview questions" aside={<span className="text-[13px] text-label-2">{c.interviewQuestions.filter((q) => q.chosen).length} chosen</span>}>
+      <Panel title="Your draft questions" aside={<span className="text-[13px] text-label-2">Only you see these until you&rsquo;ve both submitted</span>}>
         <ul className="divide-y divide-separator">
           {c.interviewQuestions.map((q) => (
             <li key={q.id} className="flex items-start gap-3 py-3 first:pt-0">
-              {edit ? <StepForm action={updateQuestion} values={{ question: q.id, chosen: String(!q.chosen) }} quiet><Submit size="sm" variant={q.chosen ? "primary" : "neutral"} aria-label={q.chosen ? "Leave out" : "Use this question"}>{q.chosen ? "Chosen" : "Choose"}</Submit></StepForm> : q.chosen ? <CheckCircleFilled className="mt-1 size-4 shrink-0 text-success" /> : <span className="size-4 shrink-0" />}
               <div className="min-w-0 flex-1"><p className="text-[15px] leading-[21px]">{q.body}</p><p className="mt-0.5 flex flex-wrap items-center gap-2 text-[13px] text-label-2">{criterionLabel(c, q.criterion_id)} · {who(q.author_id)}{q.source === "ai" ? <AiBadge>From AI</AiBadge> : null}</p></div>
               {edit && q.author_id === viewer.id ? <StepForm action={updateQuestion} values={{ question: q.id, action: "delete" }} quiet><Submit size="sm" variant="plain">Remove</Submit></StepForm> : null}
             </li>
@@ -157,47 +157,39 @@ function Questions({ c, viewer, edit }: { c: FullCase; viewer: Viewer; edit: boo
   );
 }
 
-export function PrepareTab({ c, viewer, ai }: Ctx) {
+export function PrepareTab(ctx: Ctx) {
+  const { c, viewer, ai } = ctx;
   const both = c.assessors.length === 2 && c.assessors.every((a) => c.sheets.some((s) => s.assessor_id === a.id && s.submitted_at));
   if (!both) return (
     <div className="space-y-6">
-      <Panel><Empty title="Opens when you've both submitted" icon={<LockFilled className="size-6" />}>{c.ratedCount === 1 ? "One of you has submitted." : "Neither of you has submitted yet."} Until then you can&rsquo;t see each other&rsquo;s ratings.</Empty></Panel>
+      <Panel><Empty title="The question board opens when you've both submitted" icon={<LockFilled className="size-6" />}>{c.ratedCount === 1 ? "One of you has submitted." : "Neither of you has submitted yet."} Until then you can&rsquo;t see each other&rsquo;s ratings, but you can draft questions here.</Empty></Panel>
       <AiPanel feature="questions" reference={c.reference} runs={c.runs} enabled={ai("questions")} names={names(c)} />
       <Questions c={c} viewer={viewer} edit={c.stage === "assessment"} />
     </div>
   );
-  const sheet = c.sheets.find((s) => s.assessor_id === viewer.id);
-  return (
-    <div className="space-y-6">
-      <Panel title="Your ratings, side by side"><RatingsCompare c={c} /></Panel>
-      <Panel title="First estimates"><Facts items={c.assessors.flatMap((a): [string, string][] => { const s = c.sheets.find((x) => x.assessor_id === a.id); return [[a.name, `${s?.estimate_lower ?? 0} lower, ${s?.estimate_upper ?? 0} upper${s?.overall_note ? `. ${s.overall_note}` : ""}`]]; })} /></Panel>
-      <AiPanel feature="questions" reference={c.reference} runs={c.runs} enabled={ai("questions")} names={names(c)} />
-      <Questions c={c} viewer={viewer} edit={["assessment", "interview"].includes(c.stage)} />
-      {c.stage === "assessment" ? <Panel title="Ready for the interview?" tone="accent">{sheet?.ready_at ? <p className="text-[15px]">You&rsquo;re ready. Waiting for the other assessor.</p> : <StepForm name="ready" values={{ case: c.id }}><p className="mb-3 text-[14.5px] text-label-2">When you&rsquo;re both ready, the advisor books the interview.</p><Submit>I&rsquo;m ready</Submit></StepForm>}</Panel> : null}
-    </div>
-  );
+  return <QuestionBoard {...ctx} mode="assessor" />;
 }
 
 export function AssessorInterviewTab({ c, viewer }: Ctx) {
   if (c.stage === "assessment") return <Panel><Empty title="Not yet" icon={<VideoFilled className="size-6" />}>The advisor books the interview once you&rsquo;re both ready.</Empty></Panel>;
   const i = c.interview;
   const edit = ["interview", "report"].includes(c.stage);
-  const chosen = c.interviewQuestions.filter((q) => q.chosen);
+  const script = interviewScript(c);
   return (
     <div className="space-y-6">
       <Panel title={i ? (i.status === "completed" ? "Interview completed" : "Interview booked") : "Not booked yet"} aside={i ? <Badge tone={i.identity_status === "confirmed" ? "success" : "warning"}>{i.identity_status === "confirmed" ? "Identity confirmed" : "Identity not confirmed"}</Badge> : null}>
         {i ? <Facts items={[["When", `${formatDateTime(i.scheduled_at)} Pacific`], ["Length", `${i.duration_minutes} minutes`], ["How", i.mode === "built_in" ? "Built-in interview room" : i.mode === "zoom" ? "Zoom" : "Phone"], ["Chair", c.assessors.find((a) => a.role === "chair")?.name ?? "—"]]} /> : <p className="text-[14.5px] text-label-2">The advisor books it.</p>}
       </Panel>
       <Panel title="Questions and your notes" aside={<span className="text-[13px] text-label-2">Notes are yours until the interview is completed</span>}>
+        {script.icebreaker || script.general.length ? <div className="mb-4 rounded-md bg-fill-1 p-3.5 text-[15px] leading-[21px]">{script.icebreaker ? <p><strong>Ice-breaker:</strong> {script.icebreaker.body}</p> : null}{script.general.length ? <><p className="mt-1 font-semibold">General</p><ul className="list-disc space-y-1 pl-5">{script.general.map((q) => <li key={q.id}>{q.body}</li>)}</ul></> : null}</div> : null}
         <ol className="divide-y divide-separator">
-          {c.criteria.map((k) => {
-            const qs = chosen.filter((q) => q.criterion_id === k.id);
+          {script.competencies.map(({ k, questions: qs }) => {
             const note = c.notes.find((n) => n.criterion_id === k.id && n.assessor_id === viewer.id);
             const other = c.notes.filter((n) => n.criterion_id === k.id && n.assessor_id !== viewer.id && n.body);
             return (
               <li key={k.id} className="py-4 first:pt-0 last:pb-0">
                 <p className="text-[15px] font-semibold">{criterionLabel(c, k.id)}</p>
-                {qs.length ? <ul className="mt-1 list-disc space-y-1 pl-5 text-[15px] leading-[21px]">{qs.map((q) => <li key={q.id}>{q.body}</li>)}</ul> : null}
+                {qs.length ? <ul className="mt-1 list-disc space-y-1 pl-5 text-[15px] leading-[21px]">{qs.map((q) => <li key={q.id}><span className="text-label-2">{q.slot === "writer" ? "Writer: " : "Chair: "}</span>{q.body}</li>)}</ul> : null}
                 {edit ? <StepForm action={saveNote} values={{ case: c.id, criterion: k.id }} autosave className="mt-2"><Textarea name="body" rows={2} defaultValue={note?.body ?? ""} placeholder="Notes" aria-label={`Notes on ${k.title}`} className="text-[14.5px]" /></StepForm> : note?.body ? <p className="mt-2 text-[14.5px] leading-[21px]"><strong>You:</strong> {note.body}</p> : null}
                 {other.map((n) => <p key={n.assessor_id} className="mt-2 text-[14px] leading-[20px] text-label-2"><strong>{c.assessors.find((a) => a.id === n.assessor_id)?.name}:</strong> {n.body}</p>)}
               </li>

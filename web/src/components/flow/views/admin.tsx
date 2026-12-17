@@ -8,6 +8,7 @@ import { Note, PageHeader, Panel } from "@/components/flow/ui";
 import { headings, Markdown, slug } from "@/components/flow/markdown";
 import { interviewLab, manualTesting } from "@/content/docs";
 import { saveWorkflow } from "@/app/workspace/flow-actions";
+import { DEADLINES, daysFor } from "@/lib/flow/deadlines";
 import { aiAvailable, listModels } from "@/lib/ai/openrouter";
 import { featureInfo, type FeatureKey } from "@/lib/ai/types";
 import { createClient } from "@/lib/supabase/server";
@@ -65,17 +66,24 @@ export async function AdminAiActivity() {
   );
 }
 
-const stepNames: [string, string, string][] = [["approve", "Approve portfolios for assessment", "After the advisor's checklist"], ["assign", "Choose the two assessors", "After approval"], ["review", "Review the assessors' report", "After the advisor logs it"], ["decide", "Make the final credit decision", "After the report is endorsed"], ["release", "Release the result to the student", "After the decision"]];
+const stepNames: [string, string, string][] = [["approve", "Approve portfolios for assessment", "After the advisor's checklist"], ["assign", "Choose the two assessors", "After approval"], ["review", "Review the assessors' report", "After the advisor logs it"], ["decide", "Make the final credit decision", "After the report is endorsed"], ["release", "Release the result to the student", "After the decision"], ["settle", "Settle disagreements about interview questions", "When the assessors ask, or the prep deadline has passed"]];
 export async function AdminWorkflow() {
   const { data: w } = await (await createClient()).from("workflow_settings").select("*").maybeSingle();
   const h = (w?.holders ?? {}) as Record<string, string[]>;
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Admin · Workflow" title="Workflow" lead="Which role holds each office step. The department's documents name different roles for some of these, so they can be changed here." />
+      <PageHeader eyebrow="Admin · Workflow" title="Workflow" lead="Which role holds each office step, and how long each step has. The department's documents name different roles for some of these, so they can be changed here." />
       <Panel>
         <StepForm action={saveWorkflow} className="space-y-5">
           <ul className="divide-y divide-separator">{stepNames.map(([k, label, hint]) => <li key={k} className="flex flex-wrap items-center justify-between gap-3 py-3.5 first:pt-0"><span><span className="block text-[15px] font-medium">{label}</span><span className="block text-[13px] text-label-2">{hint}</span></span><span className="flex gap-2">{([["manager", "Manager"], ["director", "Director"]] as const).map(([v, l]) => <label key={v} className="inline-flex h-10 cursor-pointer items-center rounded-full px-4 text-[14px] font-medium shadow-[inset_0_0_0_1px_var(--separator-strong)] has-[:checked]:bg-accent-soft has-[:checked]:text-accent-ink has-[:checked]:shadow-[inset_0_0_0_1.5px_var(--accent)]"><input type="checkbox" name={k} value={v} defaultChecked={h[k]?.includes(v)} className="mr-2 size-4 accent-[#c2550a]" />{l}</label>)}</span></li>)}</ul>
-          <Field label="Weeks to build a portfolio" className="max-w-52"><Input type="number" name="weeks" min={1} max={52} defaultValue={w?.portfolio_weeks ?? 24} /></Field>
+          <fieldset className="border-t border-separator pt-5">
+            <legend className="text-[16px] font-semibold">Deadlines</legend>
+            <p className="mt-1 text-[13.5px] text-label-2">Used for each new task&rsquo;s due date. Changes apply from the next task on; tasks already given keep their dates.</p>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <Field label="Weeks to build a portfolio" hint="The student, from onboarding"><Input type="number" name="weeks" min={1} max={52} defaultValue={w?.portfolio_weeks ?? 24} /></Field>
+              {DEADLINES.map(([k, label, hint]) => <Field key={k} label={`${label}, in days`} hint={hint}><Input type="number" name={`days_${k}`} min={1} max={120} defaultValue={daysFor(w?.deadlines, k)} /></Field>)}
+            </div>
+          </fieldset>
           <Submit>Save workflow</Submit>
         </StepForm>
       </Panel>
