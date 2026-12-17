@@ -1,6 +1,6 @@
 import { Plus } from "lucide-react";
 import { AiBadge, Badge } from "@/components/ui/badge";
-import { AlertFilled, LockFilled, VideoFilled } from "@/components/ui/filled-icons";
+import { AlertFilled, CheckCircleFilled, LockFilled, VideoFilled } from "@/components/ui/filled-icons";
 import { AiPanel } from "@/components/flow/ai-panel";
 import { Field, Input, Select, StepForm, Submit, Textarea } from "@/components/flow/form";
 import { Empty, Facts, Note, PageHeader, Panel, RowLink, StageBadge } from "@/components/flow/ui";
@@ -14,7 +14,7 @@ import type { Viewer } from "@/lib/auth";
 import type { Criterion, FullCase } from "@/lib/flow/case";
 import { criterionLabel, names } from "@/lib/flow/guard";
 import { createClient } from "@/lib/supabase/server";
-import { formatDate, formatDateTime, type CaseStage } from "@/lib/format";
+import { formatDate, formatDateTime, formatWhen, type CaseStage } from "@/lib/format";
 
 const base = "/workspace/assessor";
 
@@ -226,7 +226,10 @@ export function ConsensusTab({ c }: Ctx) {
           <StepForm key={c.award?.recommended_at ?? "new"} name="set_award" values={{ case: c.id }} className="mt-5 space-y-4">
             <AwardFields c={c} lower={c.award?.recommended_at ? c.award.recommended_lower : null} upper={c.award?.recommended_at ? c.award.recommended_upper : null} courses={c.award?.recommended_courses ?? []} />
             <Field label="Reasons" hint="Say why if it's outside the scale, or not every course is recommended."><Textarea name="reason" rows={3} defaultValue={c.award?.recommended_reason ?? ""} required /></Field>
-            <Submit>Save recommendation</Submit>
+            <div className="flex flex-wrap items-center gap-3">
+              <Submit>{c.award?.recommended_at ? "Save changes" : "Save recommendation"}</Submit>
+              {c.award?.recommended_at ? <span className="inline-flex items-center gap-1.5 text-[14px] text-success"><CheckCircleFilled className="size-4" />Saved {formatWhen(c.award.recommended_at)}{c.report?.status === "drafting" || c.report?.status === "returned" ? " · Next: the writer drafts the report on the Report tab" : ""}</span> : null}
+            </div>
           </StepForm>
         ) : c.award?.recommended_at ? <div className="mt-4"><Facts items={[["Recommended", `${c.award.recommended_lower ?? 0} lower, ${c.award.recommended_upper ?? 0} upper${c.award.recommended_courses.length ? ` (${c.award.recommended_courses.join(", ")})` : ""}`], ["Reasons", c.award.recommended_reason || "—"]]} /></div> : null}
       </Panel>
