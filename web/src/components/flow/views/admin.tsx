@@ -7,7 +7,8 @@ import { Field, Input, StepForm, Submit } from "@/components/flow/form";
 import { Note, PageHeader, Panel } from "@/components/flow/ui";
 import { headings, Markdown, slug } from "@/components/flow/markdown";
 import { interviewLab, manualTesting } from "@/content/docs";
-import { saveWorkflow } from "@/app/workspace/flow-actions";
+import { saveInterviewChecks, saveWorkflow } from "@/app/workspace/flow-actions";
+import { CHECKS, readChecks } from "@/lib/interview/checks";
 import { DEADLINES, daysFor } from "@/lib/flow/deadlines";
 import { aiAvailable, listModels } from "@/lib/ai/openrouter";
 import { featureInfo, type FeatureKey } from "@/lib/ai/types";
@@ -35,6 +36,24 @@ export async function AdminAi() {
       <PageHeader eyebrow="Admin · AI settings" title="AI settings" lead="Choose the model behind every AI button, and which buttons are on. AI suggests, and a person decides every step." />
       {!aiAvailable() ? <Note tone="warning">There&rsquo;s no AI key on this server, so every AI button is off.</Note> : null}
       {s ? <AiSettingsForm settings={{ enabled: s.enabled, model: s.model, effort: s.effort, features: s.features as Record<string, boolean> }} models={models} /> : null}
+      {s ? (
+        <Panel title="Student interview: identity checks" aside={<span className="text-[13px] text-label-2">{Object.values(readChecks(s.interview_checks)).some(Boolean) ? "Some on" : "All off"}</span>}>
+          <p className="mb-4 text-[14.5px] leading-[21px] text-label-2">Off for testing with demo accounts that have no real photo ID. With the photo ID check off, students go straight to the interview, and the case shows that it was skipped.</p>
+          <StepForm action={saveInterviewChecks} className="space-y-4">
+            <ul className="divide-y divide-separator">
+              {CHECKS.map((k) => (
+                <li key={k.key} className="py-3 first:pt-0">
+                  <label className="flex cursor-pointer items-start gap-3">
+                    <input type="checkbox" name={k.key} defaultChecked={readChecks(s.interview_checks)[k.key]} className="mt-1 size-5 shrink-0 accent-[#c2550a]" />
+                    <span><span className="block text-[15px] font-medium">{k.label}</span><span className="block text-[13.5px] leading-[19px] text-label-2">{k.hint}</span></span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+            <Submit variant="neutral">Save checks</Submit>
+          </StepForm>
+        </Panel>
+      ) : null}
       <Panel title="What's always true">
         <ul className="space-y-2 text-[15px] leading-[22px]">
           {["Names, emails, phone numbers, student numbers, addresses and links are replaced with tokens before anything is sent.", "Only providers that don't keep the data or train on it are used, whichever model is chosen.", "The exact text sent is kept on the case, so whoever ran it can check it.", "No AI answer changes a case. A person acts on it, or doesn't.", "Synthetic data only, until the department approves AI on real student work."].map((t) => <li key={t} className="flex gap-2.5"><CheckCircleFilled className="mt-0.5 size-[18px] shrink-0 text-success" />{t}</li>)}

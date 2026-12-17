@@ -13,6 +13,10 @@ export const ID_TRIES = 3;
 
 export type IdResult = {
   passed: boolean;
+  skipped?: boolean;
+  account_name?: string;
+  request_name?: string;
+  checks?: { id_card: boolean; name: boolean; same_person: boolean };
   score: number;
   physical: boolean;
   name_match: boolean;
@@ -74,7 +78,11 @@ export function namesMatch(account: string, card: string) {
   return c.has(a.at(-1)!) || a.filter((w) => c.has(w)).length >= 2;
 }
 
-export async function checkId(face: Buffer, card: Buffer, accountName: string): Promise<IdResult> {
+/**
+ * Checks the card and the face. `names`: the legal name on the account first, then the name in the student's request
+ * (if different); the name on the card must match one of them when `checkName` is on.
+ */
+export async function checkId(face: Buffer, card: Buffer, names: string[], checkName: boolean): Promise<IdResult> {
   const [f, c] = await Promise.all([toJpeg(face, 1024), toJpeg(card, 1600)]);
   const ai = client();
   const reply = await lowThinking((thinkingConfig) => ai.models.generateContent({
@@ -85,14 +93,14 @@ export async function checkId(face: Buffer, card: Buffer, accountName: string): 
   const r = JSON.parse(reply.text ?? "{}") as { same_person_percent?: number; face_visible?: boolean; portrait_visible?: boolean; physical_card?: boolean; not_physical_reason?: string; document_type?: string; full_name?: string; date_of_birth?: string; id_number?: string; problems?: string[] };
   const score = Math.max(0, Math.min(100, Math.round(Number(r.same_person_percent) || 0)));
   const physical = r.physical_card === true;
-  const nameMatch = !!r.full_name && namesMatch(accountName, r.full_name);
+  const nameMatch = !!r.full_name && names.filter(Boolean).some((n) => namesMatch(n, r.full_name!));
   const reasons: string[] = [];
   if (!physical) reasons.push(`We need your physical ID card, not a digital or printed copy.${r.not_physical_reason ? ` ${r.not_physical_reason.slice(0, 140)}` : ""}`);
   if (physical && score < ID_THRESHOLD) reasons.push("We couldn't match your face with the photo on your ID.");
-  if (physical && r.full_name && !nameMatch) reasons.push("The name on the ID doesn't match the name on your PLAR account.");
-  if (physical && !r.full_name) reasons.push("We couldn't read the name on your ID.");
+  if (checkName && physical && r.full_name && !nameMatch) reasons.push("The name on the ID doesn't match your legal name on your PLAR account. If your name has changed, explain below.");
+  if (checkName && physical && !r.full_name) reasons.push("We couldn't read the name on your ID.");
   for (const p of r.problems ?? []) if (reasons.length < 4 && p.trim()) reasons.push(p.trim().slice(0, 200));
-  const passed = physical && score >= ID_THRESHOLD && nameMatch && r.face_visible !== false && r.portrait_visible !== false;
+  const passed = physical && score >= ID_THRESHOLD && (!checkName || nameMatch) && r.face_visible !== false && r.portrait_visible !== false;
   return {
     passed, score, physical, name_match: nameMatch,
     document_type: (r.document_type ?? "").slice(0, 80),
@@ -103,4 +111,29 @@ export async function checkId(face: Buffer, card: Buffer, accountName: string): 
     reasons: passed ? [] : reasons.slice(0, 4),
     model: PLAN_MODEL,
   };
+}
+
+const faceSchema = {
+  type: "object",
+  properties: {
+    same_person_percent: { type: "integer", minimum: 0, maximum: 100, description: "How likely photo 1 and photo 2 show the same person, 0 to 100" },
+    note: { type: "string", description: "At most 15 words, neutral: what limited the comparison, or \"Same person\" / \"A different person\" / \"No face visible\"" },
+  },
+  required: ["same_person_percent", "note"],
+};
+
+/** Same person throughout: compares a camera frame from the call with the face photo from the start. */
+export async function compareFaces(reference: Buffer, frame: Buffer) {
+  const [a, b] = await Promise.all([toJpeg(reference, 768), toJpeg(frame, 768)]);
+  const ai = client();
+  const reply = await lowThinking((thinkingConfig) => ai.models.generateContent({
+    model: PLAN_MODEL,
+    contents: [{ role: "user", parts: [
+      { text: "Two webcam photos from the same online interview: photo 1 was taken at the start, photo 2 during the interview. Is it the same person? Allow for lighting, angle, glasses, expression and looking away. If no face is visible in photo 2, give 0 and say so. Say nothing about appearance beyond what the comparison needs." },
+      { text: "Photo 1:" }, { inlineData: { mimeType: "image/jpeg", data: a } }, { text: "Photo 2:" }, { inlineData: { mimeType: "image/jpeg", data: b } },
+    ] }],
+    config: { responseMimeType: "application/json", responseJsonSchema: faceSchema, thinkingConfig, temperature: 0 },
+  }));
+  const r = JSON.parse(reply.text ?? "{}") as { same_person_percent?: number; note?: string };
+  return { score: Math.max(0, Math.min(100, Math.round(Number(r.same_person_percent) || 0))), note: (r.note ?? "").slice(0, 160) };
 }

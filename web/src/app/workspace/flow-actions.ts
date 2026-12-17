@@ -226,6 +226,13 @@ export async function saveAiSettings(_p: StepState, f: FormData): Promise<StepSt
   return write((db) => db.from("ai_settings").update({ enabled: yes(f, "enabled"), model, effort: s(f, "effort"), features, updated_by: viewer!.id, updated_at: new Date().toISOString() }).eq("id", 1), "AI settings saved.");
 }
 
+/** Admin → AI settings: which identity checks the student AI interview runs. */
+export async function saveInterviewChecks(_p: StepState, f: FormData): Promise<StepState> {
+  const viewer = await getViewer();
+  const checks = { id_card: yes(f, "id_card"), name: yes(f, "id_card") && yes(f, "name"), same_person: yes(f, "same_person") };
+  return write((db) => db.from("ai_settings").update({ interview_checks: checks, updated_by: viewer!.id, updated_at: new Date().toISOString() }).eq("id", 1), "Interview checks saved.");
+}
+
 export async function saveWorkflow(_p: StepState, f: FormData): Promise<StepState> {
   const viewer = await getViewer();
   const holders = Object.fromEntries(["approve", "assign", "review", "decide", "release", "settle"].map((k) => [k, all(f, k)]));

@@ -11,7 +11,7 @@ import { usageCost } from "@/lib/interview-lab/usage";
 // everyone on the case sees the attempts and the ID check result; the assessors watch the recording.
 
 type Attempt = FullCase["attempts"][number];
-type IdCheck = { passed?: boolean; score?: number; physical?: boolean; name_match?: boolean; document_type?: string; full_name?: string; date_of_birth?: string; id_last4?: string; reasons?: string[]; model?: string } | null;
+type IdCheck = { passed?: boolean; skipped?: boolean; account_name?: string; request_name?: string; checks?: { id_card?: boolean; name?: boolean; same_person?: boolean }; score?: number; physical?: boolean; name_match?: boolean; document_type?: string; full_name?: string; date_of_birth?: string; id_last4?: string; reasons?: string[]; model?: string } | null;
 type Line = { who: string; text: string; at?: number };
 type Note_ = { q: number; status: string; note: string; at: number };
 type Act = { at: number; kind: string; detail?: string };
@@ -32,6 +32,7 @@ export function aiAttempts(c: FullCase) {
 export function IdCheckFacts({ a }: { a: Attempt }) {
   const k = a.id_check as IdCheck;
   if (!k) return <p className="text-[14px] text-label-2">No ID check yet.</p>;
+  if (k.skipped) return <p className="text-[14px] leading-[20px] text-label-2"><Badge tone="warning">No photo ID check</Badge> The photo ID check was turned off by an admin when the student started{k.checks?.same_person ? "; a face photo was taken to check it's the same person throughout" : ""}. {formatWhen((k as { at?: string }).at)}</p>;
   return (
     <div className="space-y-2">
       <Facts items={[
@@ -39,7 +40,9 @@ export function IdCheckFacts({ a }: { a: Attempt }) {
         ["Same person", `${k.score ?? 0}% (passes at 30%)`],
         ["Physical card", k.physical ? "Yes" : "No: a digital or printed copy"],
         ["ID", [k.document_type, k.id_last4 ? `ending ${k.id_last4}` : ""].filter(Boolean).join(", ") || "—"],
-        ["Name on the ID", `${k.full_name || "Not readable"}${k.full_name ? (k.name_match ? " (matches the account)" : " (doesn't match the account)") : ""}`],
+        ["Name on the ID", `${k.full_name || "Not readable"}${!k.checks?.name ? " (name check off)" : k.full_name ? (k.name_match ? " (matches)" : " (doesn't match)") : ""}`],
+        ["Legal name on the account", k.account_name || "—"],
+        ...(k.request_name ? [["Name in the request", `${k.request_name} (different from the account)`] as [string, string]] : []),
         ["Date of birth", k.date_of_birth || "—"],
       ]} />
       {k.reasons?.length ? <ul className="list-disc space-y-1 pl-5 text-[14px] leading-[20px] text-label-2">{k.reasons.map((r, i) => <li key={i}>{r}</li>)}</ul> : null}
@@ -138,7 +141,23 @@ export function AiInterviewReview({ c }: { c: FullCase }) {
         ) : null}
         <p className="text-[13.5px] leading-[19px] text-label-2">Page activity: {n("key")} keys, {n("copy-paste shortcut") + n("paste") + n("copy")} copy or paste, {n("click")} clicks, {n("left the window") + n("tab hidden")} times away, {n("reminder shown")} reminders shown. For a person to judge, alongside the recording.{cost ? ` AI cost about $${cost.toFixed(2)}.` : ""}</p>
         <div className="border-t border-separator pt-4"><p className="mb-2 flex items-center gap-2 text-[14.5px] font-semibold"><IdCardFilled className="size-4 text-accent-text" />Identity</p><IdCheckFacts a={taken} /></div>
+        <SamePerson a={taken} />
       </div>
     </Panel>
+  );
+}
+
+/** Same person throughout: each camera still compared with the face photo from the start. For a person to judge. */
+function SamePerson({ a }: { a: Attempt }) {
+  const k = a.id_check as IdCheck;
+  const list = (a.face_checks ?? []) as { at: number; score: number; note: string }[];
+  if (!k?.checks?.same_person) return null;
+  const low = list.filter((x) => x.score < 30);
+  return (
+    <div className="border-t border-separator pt-4">
+      <p className="mb-2 flex flex-wrap items-center gap-2 text-[14.5px] font-semibold">Same person throughout {!list.length ? <Badge>No checks made</Badge> : low.length ? <Badge tone="warning">{low.length} to look at</Badge> : <Badge tone="success">All matched</Badge>}</p>
+      {list.length ? <ul className="space-y-1 text-[14px] leading-[20px]">{list.map((x, i) => <li key={i} className={x.score < 30 ? "text-warning" : undefined}><span className="mr-2 font-mono text-[12px] text-label-2">{mmss(x.at)}</span>{x.score}% · {x.note}</li>)}</ul> : <p className="text-[14px] text-label-2">The call may have been too short, or the camera was off.</p>}
+      <p className="mt-1 text-[12.5px] text-label-2">Camera stills compared by AI with the face photo from the start (deleted after the interview). Below 30% is worth a look in the recording; it never stopped the interview.</p>
+    </div>
   );
 }

@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { getViewer } from "@/lib/auth";
 import { LIVE_MODEL } from "@/lib/interview-lab/plan";
+import { interviewServerReady, serverClient } from "@/lib/interview/server";
 import { createClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/database.types";
 
@@ -31,5 +32,8 @@ export async function POST(request: NextRequest) {
     p_video_type: ["video/webm", "video/mp4"].includes(type) ? type : "", p_video_parts: num(b.videoParts, 999), p_video_bytes: num(b.videoBytes, 1e12), p_voice: String(b.voice ?? "").slice(0, 40), p_model: LIVE_MODEL,
   });
   if (error) return Response.json({ error: /permission|row-level/.test(error.message) ? "This interview isn't yours." : error.message }, { status: 409 });
+  // The face photo kept for the same-person checks goes now (after any last check has had a moment to finish).
+  const { data: a } = await db.from("interview_attempts").select("id, case_id").eq("id", String(b.attempt ?? "")).maybeSingle();
+  if (a && interviewServerReady()) setTimeout(() => void serverClient().storage.from("interviews").remove([`${a.case_id}/${a.id}/reference-face.jpg`]).catch(() => {}), 20_000);
   return Response.json({ ok: true });
 }

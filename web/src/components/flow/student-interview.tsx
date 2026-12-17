@@ -8,6 +8,7 @@ import { AlertFilled, CheckCircleFilled, IdCardFilled } from "@/components/ui/fi
 import { CallOverlay, useLiveCall, type CallResult, type Question } from "@/components/flow/live-call";
 import { beginInterview, explainId } from "@/app/workspace/interview-actions";
 import { createClient } from "@/lib/supabase/client";
+import type { InterviewChecks } from "@/lib/interview/checks";
 import { cn } from "@/lib/cn";
 
 // The student's AI interview, from their portal (design: Resources/docs/21-question-board-and-ai-interview.md §5):
@@ -18,7 +19,8 @@ import { cn } from "@/lib/cn";
 type Step = "intro" | "starting" | "id" | "checking" | "failed" | "passed" | "explained" | "saving" | "done";
 type Check = { passed: boolean; score: number; reasons: string[]; triesLeft: number };
 
-export function StudentInterview({ caseId, minutes, open: windowOpen, closes, resume }: { caseId: string; minutes: number; open: boolean; closes: string; resume: { attempt: string; status: string; tries: number; reasons: string[] } | null }) {
+export function StudentInterview({ caseId, minutes, open: windowOpen, closes, resume, checks }: { caseId: string; minutes: number; open: boolean; closes: string; resume: { attempt: string; status: string; tries: number; reasons: string[] } | null; checks: InterviewChecks }) {
+  const photos = checks.id_card || checks.same_person;
   const router = useRouter();
   const [step, setStep] = useState<Step>(resume?.status === "ready" ? "passed" : resume?.status === "checking" && resume.tries > 0 ? "failed" : "intro");
   const [attempt, setAttempt] = useState<string | null>(resume?.attempt ?? null);
@@ -50,6 +52,12 @@ export function StudentInterview({ caseId, minutes, open: windowOpen, closes, re
       throw new Error("part not kept");
     },
     onDone: (result) => { last.current = result; return save(result); },
+    // Same person throughout: a still now and then, checked on the server; the student isn't interrupted.
+    ...(checks.same_person ? { frameEvery: 300, onFrame: (jpeg: Blob, at: number) => {
+      const form = new FormData();
+      form.set("attempt", attempt ?? ""); form.set("at", String(at)); form.set("frame", jpeg, "frame.jpg");
+      void fetch("/api/interview/face-check", { method: "POST", body: form }).catch(() => {});
+    } } : {}),
   });
 
   async function save(r: CallResult) {
@@ -65,17 +73,21 @@ export function StudentInterview({ caseId, minutes, open: windowOpen, closes, re
     setError(""); setStep("starting");
     const r = await beginInterview(caseId);
     if (!r.attempt) { setError(r.error ?? "Your interview can't start right now."); setStep("intro"); return; }
-    setAttempt(r.attempt); setStep("id");
+    setAttempt(r.attempt);
+    // With no photos to take (the checks are off), straight on.
+    if (photos) setStep("id"); else await sendId(null, null, r.attempt);
   }
 
-  async function sendId(face: Blob, card: Blob) {
-    if (!attempt) return;
+  async function sendId(face: Blob | null, card: Blob | null, id = attempt) {
+    if (!id) return;
     setError(""); setStep("checking");
     const form = new FormData();
-    form.set("attempt", attempt); form.set("face", face, "face.jpg"); form.set("card", card, "card.jpg");
+    form.set("attempt", id);
+    if (face) form.set("face", face, "face.jpg");
+    if (card) form.set("card", card, "card.jpg");
     const r = await fetch("/api/interview/id-check", { method: "POST", body: form }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
-    if (!r?.ok) { setError(j.error ?? "The ID check didn't work. Try again."); setStep("id"); return; }
+    if (!r?.ok) { setError(j.error ?? "The ID check didn't work. Try again."); setStep(photos ? "id" : "intro"); return; }
     setCheck(j as Check);
     setStep((j as Check).passed ? "passed" : "failed");
   }
@@ -118,18 +130,20 @@ export function StudentInterview({ caseId, minutes, open: windowOpen, closes, re
           </div>
           <ul className="space-y-3">
             {[
-              [<IdCardFilled key="i" className="size-5 text-accent-text" />, "Your physical photo ID, in your hand", "A driver's licence, passport, BC Services Card or other government photo ID. A digital ID on your phone or a photocopy won't be accepted."],
+              ...(checks.id_card ? [[<IdCardFilled key="i" className="size-5 text-accent-text" />, "Your physical photo ID, in your hand", "A driver's licence, passport, BC Services Card or other government photo ID. A digital ID on your phone or a photocopy won't be accepted."]] : []),
               [<Camera key="c" className="size-5 text-accent-text" />, "A camera and microphone", "On a computer is best. Headphones give the clearest sound."],
               [<ShieldCheck key="s" className="size-5 text-accent-text" />, "A quiet room, on your own", "No notes, other screens or other people. Your camera, voice and activity on the page are recorded."],
             ].map(([icon, title, text], i) => <li key={i} className="flex gap-3"><span className="mt-0.5 shrink-0">{icon}</span><span><span className="block text-[15px] font-medium">{title}</span><span className="block text-[14px] leading-[20px] text-label-2">{text}</span></span></li>)}
           </ul>
-          <p className="text-[13.5px] leading-[19px] text-label-2">First, AI checks that the person on camera matches the photo ID. It reads only your name, date of birth, the kind of ID and the last four characters of its number. The photos aren&rsquo;t kept.</p>
+          {checks.id_card ? <p className="text-[13.5px] leading-[19px] text-label-2">First, AI checks that the person on camera matches the photo ID. It reads only your name, date of birth, the kind of ID and the last four characters of its number. The ID photo isn&rsquo;t kept.{checks.same_person ? " Your face photo is kept until the interview ends, to check it's you throughout, then deleted." : ""}</p>
+            : checks.same_person ? <p className="text-[13.5px] leading-[19px] text-label-2">First, a photo of your face. It&rsquo;s kept until the interview ends, to check it&rsquo;s you throughout, then deleted.</p> : null}
           <Button size="lg" onClick={start} disabled={!windowOpen || step === "starting"}>{step === "starting" ? "Starting…" : "Start my interview"}</Button>
           {!windowOpen ? <p className="text-[14px] text-label-2">It isn&rsquo;t open right now{closes ? ` (it closed ${closes})` : ""}. Message your advisor to open it again.</p> : null}
         </section>
       ) : null}
 
-      {step === "id" || step === "checking" ? <IdCapture onDone={sendId} busy={step === "checking"} /> : null}
+      {(step === "id" || step === "checking") && photos ? <IdCapture onDone={sendId} busy={step === "checking"} needCard={checks.id_card} /> : null}
+      {step === "checking" && !photos ? <section className="card p-5 sm:p-6"><p className="flex items-center gap-2 text-[15px]"><span className="size-4 animate-spin rounded-full border-2 border-current border-r-transparent" />Getting your interview ready…</p></section> : null}
 
       {step === "failed" && check ? (
         <section className="card space-y-4 p-5 sm:p-6" aria-live="polite">
@@ -150,8 +164,8 @@ export function StudentInterview({ caseId, minutes, open: windowOpen, closes, re
 
       {step === "passed" ? (
         <section className="card space-y-4 p-5 sm:p-6">
-          <p className="flex items-center gap-2 text-[18px] font-semibold"><CheckCircleFilled className="size-5 text-success" />Identity confirmed</p>
-          <p className="text-[15px] leading-[23px] text-label-2">You can put your ID away. Next: a short briefing, then the interview opens full screen. The AI interviewer asks the questions your assessors chose, one at a time. It lasts {minutes} minutes.</p>
+          <p className="flex items-center gap-2 text-[18px] font-semibold"><CheckCircleFilled className="size-5 text-success" />{checks.id_card ? "Identity confirmed" : "Ready when you are"}</p>
+          <p className="text-[15px] leading-[23px] text-label-2">{checks.id_card ? "You can put your ID away. " : ""}Next: a short briefing, then the interview opens full screen. The AI interviewer asks the questions your assessors chose, one at a time. It lasts {minutes} minutes.</p>
           <Button size="lg" onClick={() => void call.begin()}>Go to the briefing</Button>
         </section>
       ) : null}
@@ -162,12 +176,12 @@ export function StudentInterview({ caseId, minutes, open: windowOpen, closes, re
 }
 
 /** Two photos on the camera: the face, then the front of the physical ID card. Nothing is stored here. */
-function IdCapture({ onDone, busy }: { onDone: (face: Blob, card: Blob) => void; busy: boolean }) {
+function IdCapture({ onDone, busy, needCard }: { onDone: (face: Blob, card: Blob | null) => void; busy: boolean; needCard: boolean }) {
   const video = useRef<HTMLVideoElement>(null);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [camError, setCamError] = useState("");
   const [shots, setShots] = useState<{ face?: { blob: Blob; url: string }; card?: { blob: Blob; url: string } }>({});
-  const which: "face" | "card" | "review" = !shots.face ? "face" : !shots.card ? "card" : "review";
+  const which: "face" | "card" | "review" = !shots.face ? "face" : needCard && !shots.card ? "card" : "review";
 
   useEffect(() => {
     let s: MediaStream | null = null, gone = false;
@@ -192,7 +206,7 @@ function IdCapture({ onDone, busy }: { onDone: (face: Blob, card: Blob) => void;
   return (
     <section className="card space-y-4 p-5 sm:p-6" aria-label="ID check">
       <div className="flex flex-wrap items-center gap-2 text-[13.5px] font-medium">
-        {[["face", "1. Your face"], ["card", "2. Your ID card"], ["review", "3. Check"]].map(([k, label]) => <span key={k} className={cn("rounded-full px-3 py-1", which === k ? "bg-accent text-on-accent" : "bg-fill-1 text-label-2")}>{label}</span>)}
+        {(needCard ? [["face", "1. Your face"], ["card", "2. Your ID card"], ["review", "3. Check"]] : [["face", "1. Your face"], ["review", "2. Check"]]).map(([k, label]) => <span key={k} className={cn("rounded-full px-3 py-1", which === k ? "bg-accent text-on-accent" : "bg-fill-1 text-label-2")}>{label}</span>)}
       </div>
       {which !== "review" ? (
         <>
@@ -207,10 +221,10 @@ function IdCapture({ onDone, busy }: { onDone: (face: Blob, card: Blob) => void;
         </>
       ) : (
         <>
-          <h2 className="text-[18px] font-semibold tracking-[-0.015em]">Are both clear?</h2>
-          <p className="text-[14.5px] text-label-2">Your face should be easy to see, and the photo and name on the card readable.</p>
+          <h2 className="text-[18px] font-semibold tracking-[-0.015em]">{needCard ? "Are both clear?" : "Is it clear?"}</h2>
+          <p className="text-[14.5px] text-label-2">{needCard ? "Your face should be easy to see, and the photo and name on the card readable." : "Your face should be easy to see."}</p>
           <div className="grid gap-3 sm:grid-cols-2">
-            {(["face", "card"] as const).map((k) => (
+            {(needCard ? (["face", "card"] as const) : (["face"] as const)).map((k) => (
               <figure key={k} className="space-y-2">
                 {/* eslint-disable-next-line @next/next/no-img-element -- a local photo the student just took */}
                 <img src={shots[k]!.url} alt={k === "face" ? "Your face photo" : "Your ID card photo"} className="aspect-video w-full rounded-[14px] bg-black object-cover" />
@@ -218,7 +232,7 @@ function IdCapture({ onDone, busy }: { onDone: (face: Blob, card: Blob) => void;
               </figure>
             ))}
           </div>
-          <Button size="lg" onClick={() => onDone(shots.face!.blob, shots.card!.blob)} disabled={busy}>{busy ? <><span className="size-4 animate-spin rounded-full border-2 border-current border-r-transparent" />Checking… about 10 seconds</> : <><Check className="size-5" />Check my ID</>}</Button>
+          <Button size="lg" onClick={() => onDone(shots.face!.blob, shots.card?.blob ?? null)} disabled={busy}>{busy ? <><span className="size-4 animate-spin rounded-full border-2 border-current border-r-transparent" />{needCard ? "Checking… about 10 seconds" : "Saving…"}</> : <><Check className="size-5" />{needCard ? "Check my ID" : "Use this photo"}</>}</Button>
         </>
       )}
     </section>

@@ -31,6 +31,9 @@ export type CallConfig = {
   /** Optional: upload the recording in parts while the call runs (about one a minute, then the rest at the end).
    *  Parts are numbered from 1 and joined in order give the whole recording. Throw if a part couldn't be kept. */
   onPart?: (blob: Blob, n: number, type: string) => Promise<void>;
+  /** Optional: a still from the camera about 20 seconds in, then every `frameEvery` seconds (same-person checks). */
+  onFrame?: (jpeg: Blob, at: number) => void;
+  frameEvery?: number;
 };
 
 // The microphone, resampled to 16 kHz 16-bit PCM in an audio worklet, sent in 40 ms chunks.
@@ -96,7 +99,7 @@ export function useLiveCall(config: CallConfig) {
   const [level, setLevel] = useState(0);
   const [recording, setRecording] = useState<Recording | null>(null);
   const [camera, setCamera] = useState(true);
-  const live = useRef<{ session?: Session; mic?: MediaStream; inCtx?: AudioContext; outCtx?: AudioContext; node?: AudioWorkletNode; sources: AudioBufferSourceNode[]; next: number; timer?: number; raf?: number; start: number; talk: number; hard: number; warned: boolean; micOff: boolean; ended: boolean; kicked: boolean; closed: boolean; handle?: string; gen: number; reconnecting: boolean; half: boolean; recDest?: MediaStreamAudioDestinationNode; rec?: MediaRecorder; chunks: Blob[]; heard?: number; loud?: number; usage: Usage; progress: Progress[]; activity: Activity[]; unlisten?: () => void; recType: string; flushed: number; parts: number; failed: number; lastFlush: number; chain: Promise<void> }>({ recType: "video/webm", flushed: 0, parts: 0, failed: 0, lastFlush: 0, chain: Promise.resolve(), usage: emptyUsage(), progress: [], activity: [], chunks: [], gen: 0, reconnecting: false, half: false, sources: [], next: 0, start: 0, talk: 120, hard: 150, warned: false, micOff: false, ended: false, kicked: false, closed: false });
+  const live = useRef<{ session?: Session; mic?: MediaStream; inCtx?: AudioContext; outCtx?: AudioContext; node?: AudioWorkletNode; sources: AudioBufferSourceNode[]; next: number; timer?: number; raf?: number; start: number; talk: number; hard: number; warned: boolean; micOff: boolean; ended: boolean; kicked: boolean; closed: boolean; handle?: string; gen: number; reconnecting: boolean; half: boolean; recDest?: MediaStreamAudioDestinationNode; rec?: MediaRecorder; chunks: Blob[]; heard?: number; loud?: number; usage: Usage; progress: Progress[]; activity: Activity[]; unlisten?: () => void; recType: string; flushed: number; parts: number; failed: number; lastFlush: number; chain: Promise<void>; nextFrame: number; still?: HTMLVideoElement }>({ nextFrame: 20, recType: "video/webm", flushed: 0, parts: 0, failed: 0, lastFlush: 0, chain: Promise.resolve(), usage: emptyUsage(), progress: [], activity: [], chunks: [], gen: 0, reconnecting: false, half: false, sources: [], next: 0, start: 0, talk: 120, hard: 150, warned: false, micOff: false, ended: false, kicked: false, closed: false });
   const linesRef = useRef<Line[]>([]);
   const talkedRef = useRef(0);
   useEffect(() => { linesRef.current = lines; talkedRef.current = talked; }, [lines, talked]);
@@ -226,7 +229,7 @@ export function useLiveCall(config: CallConfig) {
     fullScreen(true);
     setPhase("briefing");
     const L = live.current;
-    Object.assign(L, { flushed: 0, parts: 0, failed: 0, lastFlush: 0, chain: Promise.resolve(), usage: emptyUsage(), progress: [], activity: [], sources: [], chunks: [], next: 0, start: 0, warned: false, micOff: false, ended: false, kicked: false, closed: false, half: false, handle: undefined, reconnecting: false });
+    Object.assign(L, { nextFrame: 20, still: undefined, flushed: 0, parts: 0, failed: 0, lastFlush: 0, chain: Promise.resolve(), usage: emptyUsage(), progress: [], activity: [], sources: [], chunks: [], next: 0, start: 0, warned: false, micOff: false, ended: false, kicked: false, closed: false, half: false, handle: undefined, reconnecting: false });
     try {
       // Ask for the camera and microphone first, so a refusal doesn't use up a token. No camera: audio only.
       const audio = { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 };
@@ -363,6 +366,7 @@ export function useLiveCall(config: CallConfig) {
         }
         if (used >= L.hard) finish();
         if (cfg.current.onPart && performance.now() - L.lastFlush > 60_000) { L.lastFlush = performance.now(); flush(); }
+        if (cfg.current.onFrame && !L.micOff && used >= L.nextFrame) { L.nextFrame = used + (cfg.current.frameEvery ?? 300); still(used); }
       }, 250);
     } catch (e) {
       setPhase("briefing");
@@ -410,6 +414,22 @@ export function useLiveCall(config: CallConfig) {
       rec.stop();
       window.setTimeout(() => done(null), 3000);
     });
+  }
+
+  /** A still from the camera, handed to the caller as a JPEG. */
+  function still(at: number) {
+    const L = live.current, track = L.mic?.getVideoTracks()[0], send = cfg.current.onFrame;
+    if (!track || !send) return;
+    if (!L.still) { const v = document.createElement("video"); v.muted = true; v.playsInline = true; v.srcObject = new MediaStream([track]); void v.play().catch(() => {}); L.still = v; }
+    const v = L.still;
+    window.setTimeout(() => {
+      if (!v.videoWidth) return;
+      const c = document.createElement("canvas");
+      const k = Math.min(1, 960 / v.videoWidth);
+      c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+      c.getContext("2d")!.drawImage(v, 0, 0, c.width, c.height);
+      c.toBlob((b) => { if (b) send(b, Math.round(at)); }, "image/jpeg", 0.85);
+    }, 300);
   }
 
   /** Hands the recording made since the last part to the caller, in order. */

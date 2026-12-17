@@ -15,6 +15,7 @@ import { CommentCard, CommentsByFile, ConcernForm, Messages, ResultSummary, Roun
 import { loadCatalog } from "@/lib/flow/catalog";
 import { StartCase } from "@/components/flow/start-case";
 import { StudentInterview } from "@/components/flow/student-interview";
+import { readChecks } from "@/lib/interview/checks";
 import { deleteDocument, loadSamples, saveAnswers } from "@/app/workspace/flow-actions";
 import type { Viewer } from "@/lib/auth";
 import { loadCase, type FullCase } from "@/lib/flow/case";
@@ -359,6 +360,7 @@ export async function InterviewPage({ viewer }: { viewer: Viewer }) {
   const taken = attempts.some((a) => a.status === "completed");
   const current = attempts.findLast((a) => ["checking", "ready"].includes(a.status));
   const w = i?.mode === "ai" ? aiWindow(i) : null;
+  const checks = readChecks((await (await createClient()).from("ai_settings").select("interview_checks").maybeSingle()).data?.interview_checks);
   return (
     <div className="space-y-6">
       <PageHeader eyebrow="Student · Interview" title="Your interview" lead="A conversation about what you've learned, based on your portfolio. It's called the Discussion of Learning." />
@@ -369,7 +371,7 @@ export async function InterviewPage({ viewer }: { viewer: Viewer }) {
             <p className="mt-1 text-[14.5px] text-label-2">{i.duration_minutes} minutes · any time that suits you{w.last ? `, until 11:59 p.m. Pacific on ${formatDate(w.last, { month: "long", day: "numeric" })}` : ""}</p>
             {!taken ? <p className="mt-4 text-[14.5px] leading-[21px]">An AI interviewer asks the questions your two assessors chose. They watch the recording afterwards and decide. Need more time, or an interview with a person instead? <Link href={`${base}/messages`} className="font-medium text-accent-text hover:underline">Message your advisor</Link>.</p> : null}
           </Panel>
-          {!taken && i.status === "scheduled" ? <StudentInterview caseId={c.id} minutes={i.duration_minutes} open={w.open} closes={w.last ? formatDate(w.last, { month: "long", day: "numeric" }) : ""} resume={current ? { attempt: current.id, status: current.status, tries: current.id_tries, reasons: ((current.id_check as { reasons?: string[] } | null)?.reasons ?? []) } : null} /> : null}
+          {!taken && i.status === "scheduled" ? <StudentInterview caseId={c.id} minutes={i.duration_minutes} open={w.open} closes={w.last ? formatDate(w.last, { month: "long", day: "numeric" }) : ""} checks={checks} resume={current ? { attempt: current.id, status: current.status, tries: current.id_tries, reasons: ((current.id_check as { reasons?: string[] } | null)?.reasons ?? []) } : null} /> : null}
         </>
       ) : i ? (
         <Panel title={i.status === "completed" ? "Completed" : "Booked"} tone={i.status === "scheduled" ? "accent" : undefined} aside={<Badge tone={i.status === "completed" ? "success" : "info"} icon={<VideoFilled />}>{modes[i.mode]}</Badge>}>

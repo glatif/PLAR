@@ -20,21 +20,22 @@ select '88888888-8888-4888-8888-0000000000c1', id, key::public.assessor_role fro
 insert into public.rating_sheets (case_id, assessor_id, submitted_at, ready_at)
 select '88888888-8888-4888-8888-0000000000c1', id, now(), now() from who where key in ('chair', 'writer');
 grant select on who to authenticated;
+create temp table seen (n int primary key, id uuid);
+grant all on seen to authenticated;
 
 create function pg_temp.be(k text) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', (select id from who where key = k), 'role', 'authenticated')::text, true); $$;
 create function pg_temp.server() returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'plar_server', 'interview')::text, true); $$;
+-- The latest attempt the test began (attempts made in one transaction share a timestamp, so it's tracked in seen).
 create function pg_temp.attempt() returns uuid language sql security definer as $$
-  select id from public.interview_attempts where case_id = '88888888-8888-4888-8888-0000000000c1' order by created_at desc, id limit 1 $$;
+  select id from seen order by n desc limit 1 $$;
 create function pg_temp.status() returns text language sql security definer as $$
   select status from public.interview_attempts where id = pg_temp.attempt() $$;
 create function pg_temp.iv() returns public.interviews language sql security definer as $$
   select * from public.interviews where case_id = '88888888-8888-4888-8888-0000000000c1' and status = 'scheduled' limit 1 $$;
 create function pg_temp.tasks(k text, kind text) returns bigint language sql security definer as $$
   select count(*) from public.tasks where case_id = '88888888-8888-4888-8888-0000000000c1' and assignee_id = (select id from who where key = k) and tasks.kind = $2 and status <> 'done' $$;
-create temp table seen (n int primary key, id uuid);
-grant all on seen to authenticated;
 set local role authenticated;
 
 -- Set-up.

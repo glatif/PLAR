@@ -59,9 +59,10 @@ const browser = await launch(["--use-fake-ui-for-media-stream", "--use-fake-devi
 const advisor = await as(browser, "advisor");
 const student = await signIn(browser, STUDENT);
 
-if (!pass) {
+{
   console.log(`\nThe advisor opens the AI interview (${REF})`);
   await advisor.goto(`${APP}/workspace/advisor/cases/${REF}?tab=interview`);
+  await advisor.getByText(/Change how the interview happens|Set up the interview|The student takes it on their portal/).first().waitFor();
   if (await advisor.getByRole("button", { name: "Open the AI interview" }).isVisible().catch(() => false)) {
     await advisor.getByLabel("Length").first().selectOption("30");
     await advisor.getByRole("button", { name: "Open the AI interview" }).click();
@@ -79,18 +80,22 @@ const start = student.getByRole("button", { name: "Start my interview" });
 const resumed = pass && (await student.getByRole("button", { name: "Go to the briefing" }).isVisible().catch(() => false));
 if (await start.isVisible().catch(() => false)) await start.click();
 if (!resumed) {
-await student.getByRole("button", { name: "Take the photo" }).waitFor();
-ok("the ID check asks for the face first", /Look at the camera/.test(await body(student)));
-await student.waitForTimeout(1500);
-await student.getByRole("button", { name: "Take the photo" }).click();
-await student.getByText("Hold up the front of your physical ID").waitFor().catch(() => {});
-ok("then the physical card", /physical ID/.test(await body(student)));
-await student.waitForTimeout(800);
-await student.getByRole("button", { name: "Take the photo" }).click();
-await student.getByRole("button", { name: "Check my ID" }).click();
-const t = Date.now();
-await student.getByText(/Identity confirmed|couldn.t confirm your identity/).first().waitFor({ timeout: 90_000 });
-console.log(`  (checked in ${((Date.now() - t) / 1000).toFixed(1)} s)`);
+// Which photos are asked for depends on the checks switched on (Admin → AI settings).
+const first = student.getByRole("button", { name: "Take the photo" }).or(student.getByRole("button", { name: "Go to the briefing" })).first();
+await first.waitFor({ timeout: 60_000 });
+if (await student.getByRole("button", { name: "Take the photo" }).isVisible().catch(() => false)) {
+  ok("a face photo first", /Look at the camera/.test(await body(student)));
+  await student.waitForTimeout(1500);
+  await student.getByRole("button", { name: "Take the photo" }).click();
+  await student.getByText(/Hold up the front of your physical ID|Is it clear\?/).first().waitFor().catch(() => {});
+  const card = /physical ID/.test(await body(student));
+  console.log(`  (${card ? "photo ID check on" : "face photo only: same-person check on"})`);
+  if (card) { await student.waitForTimeout(800); await student.getByRole("button", { name: "Take the photo" }).click(); }
+  await student.getByRole("button", { name: card ? "Check my ID" : "Use this photo" }).click();
+  const t = Date.now();
+  await student.getByText(/Identity confirmed|Ready when you are|couldn.t confirm your identity/).first().waitFor({ timeout: 90_000 });
+  console.log(`  (checked in ${((Date.now() - t) / 1000).toFixed(1)} s)`);
+} else console.log("  (no photos: the checks are off)");
 }
 const said = await body(student);
 
@@ -113,7 +118,7 @@ if (!pass) {
   await student.getByRole("button", { name: "Start my interview" }).waitFor();
   ok("the student can start again", await student.getByRole("button", { name: "Start my interview" }).isEnabled());
 } else {
-  ok("the ID check passes (development skip)", /Identity confirmed/.test(said));
+  ok("the student can go on to the interview", /Identity confirmed|Ready when you are/.test(said));
   console.log("\nThe call");
   await student.getByRole("button", { name: "Go to the briefing" }).click();
   await student.getByRole("checkbox").check();
@@ -137,6 +142,8 @@ if (!pass) {
   ok("the recording loads from its parts", secs !== 0, `${Number.isFinite(secs) ? secs.toFixed(0) : "streamed"} s`);
   await chair.getByText(/^Transcript \(/).click();
   ok("with the transcript", /Interviewer:/.test(await body(chair)));
+  const who = (await body(chair)).match(/(No photo ID check.{0,120}|Same person throughout.{0,160})/g);
+  console.log(`  ${who?.join("\n  ") ?? "(no identity notes)"}`);
 }
 
 if (problems.length) { console.log("\nBrowser errors:"); for (const p of problems) console.log(`  ${p}`); }

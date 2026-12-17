@@ -137,6 +137,7 @@ export type Database = {
           enabled: boolean
           features: Json
           id: number
+          interview_checks: Json
           model: string
           updated_at: string
           updated_by: string | null
@@ -146,6 +147,7 @@ export type Database = {
           enabled?: boolean
           features?: Json
           id?: number
+          interview_checks?: Json
           model?: string
           updated_at?: string
           updated_by?: string | null
@@ -155,6 +157,7 @@ export type Database = {
           enabled?: boolean
           features?: Json
           id?: number
+          interview_checks?: Json
           model?: string
           updated_at?: string
           updated_by?: string | null
@@ -1116,6 +1119,7 @@ export type Database = {
           ended_at: string | null
           explained_at: string | null
           explanation: string | null
+          face_checks: Json
           id: string
           id_check: Json | null
           id_history: Json
@@ -1141,6 +1145,7 @@ export type Database = {
           ended_at?: string | null
           explained_at?: string | null
           explanation?: string | null
+          face_checks?: Json
           id?: string
           id_check?: Json | null
           id_history?: Json
@@ -1166,6 +1171,7 @@ export type Database = {
           ended_at?: string | null
           explained_at?: string | null
           explanation?: string | null
+          face_checks?: Json
           id?: string
           id_check?: Json | null
           id_history?: Json
@@ -2166,6 +2172,8 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      server_student_names: { Args: { p_attempt: string }; Returns: Json }
+      server_record_face_check: { Args: { p_at: number; p_attempt: string; p_note: string; p_score: number }; Returns: undefined }
       advisor_setup_ai_interview: { Args: { p_case: string; p_days: number | null; p_minutes: number }; Returns: undefined }
       advisor_reopen_ai_interview: { Args: { p_case: string; p_days: number | null; p_note: string }; Returns: undefined }
       student_begin_interview: { Args: { p_case: string }; Returns: string }

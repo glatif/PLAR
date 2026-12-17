@@ -137,6 +137,18 @@ The model is told:
 
 The server keeps the ID number **masked to its last four characters**. That's enough to tell two IDs apart, and it doesn't hold a full government ID number. The other fields are kept as read. The 30% threshold and the three tries can be changed in the code (`web/src/lib/interview/id-check.ts`).
 
+## 6a. Identity checks, switched by an admin (2026-12-17, later the same day)
+
+The project lead asked whether the check matches the name and face throughout. It didn't fully, so three checks now exist. Each can be switched on or off on **Admin → AI settings → Student interview: identity checks**. **All three are off by default** for testing with demo accounts that have no real photo ID.
+
+| Check | When it's on |
+|---|---|
+| **Photo ID** | The student holds up their physical ID. AI checks it's a real card and that the face matches its photo (30% or more). |
+| **Name on the ID** | The name on the card must match the student's **legal name** on the account, or the name in their original request. It no longer uses a preferred name. If the account and request names differ, staff see both. Needs the photo ID check on. |
+| **Same person throughout** | A face photo is taken at the start. During the call, a camera still is taken about 20 seconds in and then every 5 minutes. AI compares each still with the face photo. Below 30% is flagged for the assessors with its time; **the call is never stopped**. The face photo is deleted about 20 seconds after the interview is saved. |
+
+**With the photo ID check off**, the student goes straight from "Start my interview" to the briefing; with only "same person" on, they take a face photo first. The case records the gap: "No photo ID check (turned off by an admin)". Database: `20261217140000_interview_checks.sql`, test `014_interview_checks.test.sql`.
+
 ## 7. Built (2026-12-17)
 
 **Database** (each with a pgTAP test per role):
