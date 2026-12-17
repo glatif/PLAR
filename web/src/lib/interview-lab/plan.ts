@@ -195,7 +195,7 @@ export async function liveSession({ instruction: text, voice, started, minutes, 
 // Practice feedback for the lab, not a PLAR assessment: how much real evidence of learning the person gave.
 
 const LEVELS = ["Strong", "Adequate", "Thin", "Not reached"];
-function signalSchema(hint: string) {
+export function signalSchema(hint: string) {
   return {
     type: "object",
     description: hint,
@@ -258,9 +258,9 @@ export type Grade = { grade: string; summary: string; themes: { theme: string; r
 
 /** With a recording, the grader watches it too (uploaded to the Gemini Files API, then deleted). */
 export type TimedLine = { who: string; text: string; at?: number; end?: number };
-const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+export const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 /** The transcript with times, and how long the student waited after each question before answering. */
-function timed(lines: TimedLine[]) {
+export function timed(lines: TimedLine[]) {
   return lines.map((l, i) => {
     const prev = lines[i - 1];
     const pause = l.who !== "ai" && prev?.who === "ai" && prev.end != null && l.at != null ? Math.max(0, l.at - prev.end) : null;
@@ -270,7 +270,7 @@ function timed(lines: TimedLine[]) {
 
 export type Activity = { at: number; kind: string; detail?: string };
 /** The activity log as the grader reads it, with a short tally first. */
-function activityText(a: Activity[], talked: number) {
+export function activityText(a: Activity[], talked: number) {
   if (!a.length) return "(no activity was logged: no keys, clicks or leaving the page)";
   const n = (k: string) => a.filter((x) => x.kind === k).length;
   let away = 0;

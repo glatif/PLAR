@@ -37,7 +37,7 @@ export async function AdminAi() {
       {!aiAvailable() ? <Note tone="warning">There&rsquo;s no AI key on this server, so every AI button is off.</Note> : null}
       {s ? <AiSettingsForm settings={{ enabled: s.enabled, model: s.model, effort: s.effort, features: s.features as Record<string, boolean> }} models={models} /> : null}
       {s ? (
-        <Panel title="Student interview: identity checks" aside={<span className="text-[13px] text-label-2">{Object.values(readChecks(s.interview_checks)).some(Boolean) ? "Some on" : "All off"}</span>}>
+        <Panel title="Student interview: identity checks and AI review" aside={<span className="text-[13px] text-label-2">{Object.values(readChecks(s.interview_checks)).some(Boolean) ? "Some checks on" : "Checks off"} · AI review {s.interview_review !== false ? "on" : "off"}</span>}>
           <p className="mb-4 text-[14.5px] leading-[21px] text-label-2">Off for testing with demo accounts that have no real photo ID. With the photo ID check off, students go straight to the interview, and the case shows that it was skipped.</p>
           <StepForm action={saveInterviewChecks} className="space-y-4">
             <ul className="divide-y divide-separator">
@@ -49,8 +49,14 @@ export async function AdminAi() {
                   </label>
                 </li>
               ))}
+              <li className="py-3">
+                <label className="flex cursor-pointer items-start gap-3">
+                  <input type="checkbox" name="interview_review" defaultChecked={s.interview_review !== false} className="mt-1 size-5 shrink-0 accent-[#c2550a]" />
+                  <span><span className="block text-[15px] font-medium">AI review for the assessors</span><span className="block text-[13.5px] leading-[19px] text-label-2">As soon as the student finishes, AI watches the recording with the transcript and page activity, and notes for the assessors what to watch in each competency, plus the five integrity meters (0 to 5) with their moments. No ratings or credit. Assessors can also run it again from the Interview tab.</span></span>
+                </label>
+              </li>
             </ul>
-            <Submit variant="neutral">Save checks</Submit>
+            <Submit variant="neutral">Save</Submit>
           </StepForm>
         </Panel>
       ) : null}

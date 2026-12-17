@@ -230,7 +230,7 @@ export async function saveAiSettings(_p: StepState, f: FormData): Promise<StepSt
 export async function saveInterviewChecks(_p: StepState, f: FormData): Promise<StepState> {
   const viewer = await getViewer();
   const checks = { id_card: yes(f, "id_card"), name: yes(f, "id_card") && yes(f, "name"), same_person: yes(f, "same_person") };
-  return write((db) => db.from("ai_settings").update({ interview_checks: checks, updated_by: viewer!.id, updated_at: new Date().toISOString() }).eq("id", 1), "Interview checks saved.");
+  return write((db) => db.from("ai_settings").update({ interview_checks: checks, interview_review: yes(f, "interview_review"), updated_by: viewer!.id, updated_at: new Date().toISOString() }).eq("id", 1), "Interview settings saved.");
 }
 
 export async function saveWorkflow(_p: StepState, f: FormData): Promise<StepState> {

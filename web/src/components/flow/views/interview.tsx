@@ -2,6 +2,8 @@ import { Badge } from "@/components/ui/badge";
 import { AiSparkle, IdCardFilled } from "@/components/ui/filled-icons";
 import { Field, Input, Select, StepForm, Submit } from "@/components/flow/form";
 import { InterviewRecording } from "@/components/flow/interview-recording";
+import { InterviewReview, type ReviewData } from "@/components/flow/interview-review";
+import { createClient } from "@/lib/supabase/server";
 import { Facts, Note, Panel } from "@/components/flow/ui";
 import type { FullCase } from "@/lib/flow/case";
 import { formatDate, formatWhen } from "@/lib/format";
@@ -64,7 +66,7 @@ export function AttemptList({ c }: { c: FullCase }) {
           <p className="flex flex-wrap items-center gap-2 text-[15px] font-semibold">Attempt {n + 1}<Badge tone={state[a.status][1]}>{state[a.status][0]}</Badge><span className="text-[13px] font-normal text-label-2">{formatWhen(a.created_at)}{a.started_at ? ` · started ${formatWhen(a.started_at)}` : ""}{a.talked_seconds ? ` · ${mmss(a.talked_seconds)} talked` : ""}</span></p>
           <IdCheckFacts a={a} />
           {a.explanation ? <Note tone="warning"><strong>The student wrote:</strong> {a.explanation}</Note> : null}
-          {a.started_at && a.status !== "completed" ? <div className="space-y-2"><p className="text-[14px] text-label-2">The call started but wasn&rsquo;t finished (cut off, or the page was closed). What reached the server:</p><InterviewRecording caseId={c.id} attempt={a.id} parts={0} type={a.video_type ?? "video/webm"} /></div> : null}
+          {a.started_at && a.status !== "completed" ? <div className="space-y-2"><p className="text-[14px] text-label-2">The call started but wasn&rsquo;t finished (cut off, or the page was closed). What reached the server:</p><InterviewRecording caseId={c.id} attempt={a.id} parts={0} type={a.video_type ?? "video/webm"} auto={false} /></div> : null}
         </li>
       ))}
     </ol>
@@ -116,9 +118,11 @@ export function SetupInterview({ c, windowDays }: { c: FullCase; windowDays: num
 }
 
 /** The assessors (and the office): watch the interview, with the transcript and the interviewer's notes. */
-export function AiInterviewReview({ c }: { c: FullCase }) {
+export async function AiInterviewReview({ c }: { c: FullCase }) {
   const { taken } = aiAttempts(c);
   if (!taken) return null;
+  const { data: settings } = await (await createClient()).from("ai_settings").select("interview_review").maybeSingle();
+  const reviewOn = settings?.interview_review !== false;
   const lines = (taken.transcript ?? []) as Line[];
   const notes = (taken.progress ?? []) as Note_[];
   const acts = (taken.activity ?? []) as Act[];
@@ -126,8 +130,9 @@ export function AiInterviewReview({ c }: { c: FullCase }) {
   const cost = usageCost(taken.usage as never);
   return (
     <Panel title="The AI interview" aside={<span className="text-[13px] text-label-2">Taken {formatWhen(taken.started_at)} · {mmss(taken.talked_seconds ?? 0)}</span>}>
-      <div className="space-y-5">
+      <div className="space-y-5" data-interview>
         <InterviewRecording caseId={c.id} attempt={taken.id} parts={taken.video_parts} type={taken.video_type ?? "video/webm"} />
+        {reviewOn || taken.review ? <InterviewReview attempt={taken.id} status={taken.review_status} review={taken.review as ReviewData | null} error={taken.review_error} model={taken.review_model} at={taken.reviewed_at ? formatWhen(taken.reviewed_at) : null} area={c.pathway === "course" ? "learning outcome" : "competency"} /> : <p className="text-[13.5px] text-label-2">The AI review is switched off (Admin → AI settings).</p>}
         <details>
           <summary className="inline-flex min-h-9 cursor-pointer items-center text-[14.5px] font-medium text-accent-text">Transcript ({lines.length} turns)</summary>
           <div className="mt-2 max-h-[28rem] space-y-2.5 overflow-y-auto rounded-md bg-fill-1/60 p-3">

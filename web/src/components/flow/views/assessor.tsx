@@ -14,7 +14,7 @@ import type { Viewer } from "@/lib/auth";
 import type { Criterion, FullCase } from "@/lib/flow/case";
 import { criterionLabel, names } from "@/lib/flow/guard";
 import { createClient } from "@/lib/supabase/server";
-import { formatDateTime, type CaseStage } from "@/lib/format";
+import { formatDate, formatDateTime, type CaseStage } from "@/lib/format";
 
 const base = "/workspace/assessor";
 
@@ -181,7 +181,7 @@ export function AssessorInterviewTab({ c, viewer }: Ctx) {
   return (
     <div className="space-y-6">
       <Panel title={i ? (i.status === "completed" ? "Interview completed" : ai ? (taken ? "AI interview taken: watch it below" : "AI interview: waiting for the student") : "Interview booked") : "Not set up yet"} aside={i ? <Badge tone={i.identity_status === "confirmed" ? "success" : "warning"}>{i.identity_status === "confirmed" ? "Identity confirmed" : "Identity not confirmed"}</Badge> : null}>
-        {i ? <Facts items={ai ? [["Window", `Until ${formatDateTime(i.window_closes_at)} Pacific`], ["Length", `${i.duration_minutes} minutes`], ["How", "The student takes it with the AI interviewer, asking the questions you locked"], ["Identity", i.identity_method ?? "Checked by AI when the student starts"]]
+        {i ? <Facts items={ai ? [["Window", `Open to the end of ${formatDate(i.window_closes_at ? new Date(Date.parse(i.window_closes_at) - 60_000).toISOString() : null, { weekday: "short", month: "short", day: "numeric" })}, Pacific`], ["Length", `${i.duration_minutes} minutes`], ["How", "The student takes it with the AI interviewer, asking the questions you locked"], ["Identity", i.identity_method ?? "Checked by AI when the student starts"]]
           : [["When", `${formatDateTime(i.scheduled_at)} Pacific`], ["Length", `${i.duration_minutes} minutes`], ["How", i.mode === "built_in" ? "Built-in interview room" : i.mode === "zoom" ? "Zoom" : "Phone"], ["Chair", c.assessors.find((a) => a.role === "chair")?.name ?? "—"]]} /> : <p className="text-[14.5px] text-label-2">The advisor sets it up.</p>}
         {ai && !taken ? <div className="mt-5 border-t border-separator pt-4"><AttemptList c={c} /></div> : null}
       </Panel>

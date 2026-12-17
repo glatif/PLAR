@@ -158,6 +158,24 @@ A test call ended 45 seconds in. The voice service's connection dropped before i
   - **Later than that:** the advisor gets a task to watch what was recorded and reopen it.
 - Database: `20261217160000_interview_cut_off.sql`, test `015_interview_cut_off.test.sql`. `harness`: `npm run ai-interview -- --drop` forces a drop (development only).
 
+## 6c. AI review for the assessors (2026-12-17)
+
+The project lead asked for AI feedback on the student's interview, with the integrity meters, on the case. This was built the same day.
+- **When it runs:** as soon as the student finishes, the server sends the joined recording, the timed transcript and the page activity to **`google/gemini-4-hydrogen` through OpenRouter**. It only uses providers that don't keep the data. Assessors can also press **Run again**.
+- **What it returns:**
+  - a short summary;
+  - for each competency (or learning outcome): Discussed, Briefly or Not reached, with a note and the **moments worth watching**;
+  - delivery notes;
+  - the **five integrity meters** (0–5) with their moments.
+
+  There are **no ratings and no credit**: the prompt forbids them, which keeps AI rating help off (Q-SCOPE-2).
+- **Where it shows:** the assessors' **Interview** tab, under the recording. Each time plays the recording from that moment.
+- **Switch:** **Admin → AI settings → "AI review for the assessors"**, **on** by default.
+- **Large recordings:** over 60 MB, the review uses the transcript and activity only, and says so. The same happens if the service refuses the video. OpenRouter documents no size limit.
+- **First run (Alex M., a 3-minute interview):** it took 18 s and cost about $0.05, and it watched the video. It found "None seen" and noted for each outcome what was covered, with times.
+- **The player:** the recording's parts are joined into **one continuous video**. Its length is worked out first, so the timeline works, and it has **back and forward 10 s** buttons and **speeds from 0.75× to 2×**.
+- **Code:** database `20261217170000_interview_review.sql` (tested in `015`); server `web/src/lib/interview/review.ts`, `api/interview/review`; screen `components/flow/interview-review.tsx`, `interview-recording.tsx`; meters shared with the lab in `integrity-meters.tsx`.
+
 ## 7. Built (2026-12-17)
 
 **Database** (each with a pgTAP test per role):

@@ -2,7 +2,7 @@
 -- left running counts as cut off. Run with `server/plar-api.sh test`. Everything rolls back.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(17);
 
 create temp table who (key text primary key, id uuid);
 insert into who select k, ('aaaaaaaa-aaaa-4aaa-8aaa-0000000000' || lpad(n::text, 2, '0'))::uuid
@@ -59,6 +59,15 @@ select throws_ok($$ select public.student_interrupt_interview(pg_temp.last(), '[
 select throws_ok($$ select public.student_begin_interview('aaaaaaaa-aaaa-4aaa-8aaa-0000000000c1') $$, '55000', null, 'the student waits for the advisor');
 select pg_temp.be('advisor');
 select lives_ok($$ select public.advisor_reopen_ai_interview('aaaaaaaa-aaaa-4aaa-8aaa-0000000000c1', 3, null) $$, 'the advisor reopens it');
+
+-- The AI review: on by default, written and read by the web server only.
+select is((select interview_review from public.ai_settings), true, 'the AI review is on by default');
+select pg_temp.be('student');
+select throws_ok($$ select public.server_record_review(pg_temp.last(), 'done', '{"summary": "x"}', null, 'm') $$, '42501', null, 'a student can''t write a review');
+select pg_temp.server();
+select lives_ok($$ select public.server_record_review(pg_temp.last(), 'done', '{"summary": "Covered two competencies."}', null, 'google/gemini-4-hydrogen') $$, 'the server records one');
+select pg_temp.be('advisor');
+select is((select review ->> 'summary' from public.interview_attempts where id = pg_temp.last()), 'Covered two competencies.', 'staff on the case see it');
 
 select * from finish();
 rollback;

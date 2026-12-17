@@ -1,4 +1,5 @@
-import type { NextRequest } from "next/server";
+import { after, type NextRequest } from "next/server";
+import { runReview } from "@/lib/interview/review";
 import { getViewer } from "@/lib/auth";
 import { LIVE_MODEL } from "@/lib/interview-lab/plan";
 import { interviewServerReady, serverClient } from "@/lib/interview/server";
@@ -42,5 +43,8 @@ export async function POST(request: NextRequest) {
   // The face photo kept for the same-person checks goes now (after any last check has had a moment to finish).
   const { data: a } = await db.from("interview_attempts").select("id, case_id").eq("id", String(b.attempt ?? "")).maybeSingle();
   if (a && interviewServerReady()) setTimeout(() => void serverClient().storage.from("interviews").remove([`${a.case_id}/${a.id}/reference-face.jpg`]).catch(() => {}), 20_000);
+  // The AI review for the assessors, after the response (it takes a minute or two), when the admin has it on.
+  const { data: settings } = await db.from("ai_settings").select("interview_review").maybeSingle();
+  if (a && interviewServerReady() && settings?.interview_review !== false) after(() => runReview(a.id));
   return Response.json({ ok: true });
 }

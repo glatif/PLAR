@@ -138,6 +138,7 @@ export type Database = {
           features: Json
           id: number
           interview_checks: Json
+          interview_review: boolean
           model: string
           updated_at: string
           updated_by: string | null
@@ -148,6 +149,7 @@ export type Database = {
           features?: Json
           id?: number
           interview_checks?: Json
+          interview_review?: boolean
           model?: string
           updated_at?: string
           updated_by?: string | null
@@ -158,6 +160,7 @@ export type Database = {
           features?: Json
           id?: number
           interview_checks?: Json
+          interview_review?: boolean
           model?: string
           updated_at?: string
           updated_by?: string | null
@@ -1128,6 +1131,11 @@ export type Database = {
           live_model: string | null
           minutes: number
           progress: Json
+          review: Json | null
+          review_error: string | null
+          review_model: string | null
+          review_status: string | null
+          reviewed_at: string | null
           started_at: string | null
           status: string
           talked_seconds: number | null
@@ -1154,6 +1162,11 @@ export type Database = {
           live_model?: string | null
           minutes: number
           progress?: Json
+          review?: Json | null
+          review_error?: string | null
+          review_model?: string | null
+          review_status?: string | null
+          reviewed_at?: string | null
           started_at?: string | null
           status?: string
           talked_seconds?: number | null
@@ -1180,6 +1193,11 @@ export type Database = {
           live_model?: string | null
           minutes?: number
           progress?: Json
+          review?: Json | null
+          review_error?: string | null
+          review_model?: string | null
+          review_status?: string | null
+          reviewed_at?: string | null
           started_at?: string | null
           status?: string
           talked_seconds?: number | null
@@ -2172,6 +2190,8 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      server_review_input: { Args: { p_attempt: string }; Returns: Json }
+      server_record_review: { Args: { p_attempt: string; p_error: string; p_model: string; p_review: Json; p_status: string }; Returns: undefined }
       student_interrupt_interview: { Args: { p_activity: Json; p_attempt: string; p_model: string; p_progress: Json; p_talked: number; p_transcript: Json; p_usage: Json; p_video_bytes: number; p_video_parts: number; p_video_type: string; p_voice: string }; Returns: Json }
       server_student_names: { Args: { p_attempt: string }; Returns: Json }
       server_record_face_check: { Args: { p_at: number; p_attempt: string; p_note: string; p_score: number }; Returns: undefined }
