@@ -32,7 +32,7 @@ export async function AdminPrograms() {
       </Panel>
       <Panel title="Requests from the website" aside={<span className="text-[13px] text-label-2">{requests.length} in all</span>}>
         {requests.length ? (
-          <div className="-mx-5 overflow-x-auto px-5 sm:-mx-6 sm:px-6">
+          <div className="relative -mx-5 overflow-x-auto px-5 sm:-mx-6 sm:px-6">
             <table className="w-full min-w-[720px] text-[14px]">
               <thead><tr className="border-b border-separator text-left text-[12.5px] text-label-2"><th className="py-2 pr-3 font-medium">Student</th><th className="pr-3 font-medium">Program</th><th className="pr-3 font-medium">Sent</th><th className="pr-3 font-medium">Advisor</th><th className="pr-3 font-medium">Status</th><th className="sr-only">Actions</th></tr></thead>
               <tbody>
