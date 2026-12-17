@@ -2,7 +2,7 @@
 -- compared with, and same-person checks during the call. Run with `server/plar-api.sh test`. Everything rolls back.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(15);
 
 create temp table who (key text primary key, id uuid);
 insert into who select k, ('99999999-9999-4999-8999-0000000000' || lpad(n::text, 2, '0'))::uuid
@@ -25,6 +25,8 @@ create function pg_temp.server() returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'plar_server', 'interview')::text, true); $$;
 create function pg_temp.attempt() returns uuid language sql security definer as $$
   select id from public.interview_attempts where case_id = '99999999-9999-4999-8999-0000000000c1' order by created_at desc limit 1 $$;
+create function pg_temp.checking() returns uuid language sql security definer as $$
+  select id from public.interview_attempts where case_id = '99999999-9999-4999-8999-0000000000c1' and status = 'checking' limit 1 $$;
 set local role authenticated;
 
 select pg_temp.be('student');
@@ -51,6 +53,15 @@ select pg_temp.be('chair');
 select is((select count(*) from public.interview_attempts), 0::bigint, 'an assessor not on the case sees nothing');
 select pg_temp.be('advisor');
 select is((select (face_checks -> 0 ->> 'score')::int from public.interview_attempts where id = pg_temp.attempt()), 95, 'the advisor sees it');
+
+-- A check that isn't enforced never stops the student, but the result is kept for staff.
+select pg_temp.be('advisor');
+select lives_ok($$ select public.advisor_reopen_ai_interview('99999999-9999-4999-8999-0000000000c1', 3, null) $$, 'reopened for a second go');
+select pg_temp.be('student');
+select public.student_begin_interview('99999999-9999-4999-8999-0000000000c1');
+select pg_temp.server();
+select is((public.server_record_id_check(pg_temp.checking(),
+  '{"passed": false, "enforced": false, "score": 8, "reasons": ["No card visible"]}') ->> 'passed')::boolean, true, 'a low score passes when the check is not enforced');
 
 select * from finish();
 rollback;

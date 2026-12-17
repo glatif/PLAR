@@ -20,7 +20,9 @@ type Step = "intro" | "starting" | "id" | "checking" | "failed" | "passed" | "ex
 type Check = { passed: boolean; score: number; reasons: string[]; triesLeft: number };
 
 export function StudentInterview({ caseId, minutes, open: windowOpen, closes, resume, checks }: { caseId: string; minutes: number; open: boolean; closes: string; resume: { attempt: string; status: string; tries: number; reasons: string[] } | null; checks: InterviewChecks }) {
-  const photos = checks.id_card || checks.same_person;
+  // The face and the physical ID are always photographed and checked; the admin's switch only decides whether the
+  // result counts (and is shown to the student).
+  const photos = true;
   const router = useRouter();
   const [step, setStep] = useState<Step>(resume?.status === "ready" ? "passed" : resume?.status === "checking" && resume.tries > 0 ? "failed" : "intro");
   const [attempt, setAttempt] = useState<string | null>(resume?.attempt ?? null);
@@ -29,6 +31,7 @@ export function StudentInterview({ caseId, minutes, open: windowOpen, closes, re
   const [note, setNote] = useState("");
   const [themes, setThemes] = useState<Question[]>([]);
   const [saveError, setSaveError] = useState("");
+  const [enforced, setEnforced] = useState(checks.id_card);
   const last = useRef<CallResult | null>(null);
 
   const call = useLiveCall({
@@ -89,6 +92,7 @@ export function StudentInterview({ caseId, minutes, open: windowOpen, closes, re
     const j = r ? await r.json().catch(() => ({})) : {};
     if (!r?.ok) { setError(j.error ?? "The ID check didn't work. Try again."); setStep(photos ? "id" : "intro"); return; }
     setCheck(j as Check);
+    setEnforced((j as { enforced?: boolean }).enforced !== false);
     setStep((j as Check).passed ? "passed" : "failed");
   }
 
@@ -130,19 +134,18 @@ export function StudentInterview({ caseId, minutes, open: windowOpen, closes, re
           </div>
           <ul className="space-y-3">
             {[
-              ...(checks.id_card ? [[<IdCardFilled key="i" className="size-5 text-accent-text" />, "Your physical photo ID, in your hand", "A driver's licence, passport, BC Services Card or other government photo ID. A digital ID on your phone or a photocopy won't be accepted."]] : []),
+              [<IdCardFilled key="i" className="size-5 text-accent-text" />, "Your physical photo ID, in your hand", "A driver's licence, passport, BC Services Card or other government photo ID. A digital ID on your phone or a photocopy won't be accepted."],
               [<Camera key="c" className="size-5 text-accent-text" />, "A camera and microphone", "On a computer is best. Headphones give the clearest sound."],
               [<ShieldCheck key="s" className="size-5 text-accent-text" />, "A quiet room, on your own", "No notes, other screens or other people. Your camera, voice and activity on the page are recorded."],
             ].map(([icon, title, text], i) => <li key={i} className="flex gap-3"><span className="mt-0.5 shrink-0">{icon}</span><span><span className="block text-[15px] font-medium">{title}</span><span className="block text-[14px] leading-[20px] text-label-2">{text}</span></span></li>)}
           </ul>
-          {checks.id_card ? <p className="text-[13.5px] leading-[19px] text-label-2">First, AI checks that the person on camera matches the photo ID. It reads only your name, date of birth, the kind of ID and the last four characters of its number. The ID photo isn&rsquo;t kept.{checks.same_person ? " Your face photo is kept until the interview ends, to check it's you throughout, then deleted." : ""}</p>
-            : checks.same_person ? <p className="text-[13.5px] leading-[19px] text-label-2">First, a photo of your face. It&rsquo;s kept until the interview ends, to check it&rsquo;s you throughout, then deleted.</p> : null}
+          <p className="text-[13.5px] leading-[19px] text-label-2">First, a photo of your face and of your ID. AI checks that the person on camera matches the photo ID. It reads only your name, date of birth, the kind of ID and the last four characters of its number. The ID photo isn&rsquo;t kept.{checks.same_person ? " Your face photo is kept until the interview ends, to check it's you throughout, then deleted." : ""}</p>
           <Button size="lg" onClick={start} disabled={!windowOpen || step === "starting"}>{step === "starting" ? "Starting…" : "Start my interview"}</Button>
           {!windowOpen ? <p className="text-[14px] text-label-2">It isn&rsquo;t open right now{closes ? ` (it closed ${closes})` : ""}. Message your advisor to open it again.</p> : null}
         </section>
       ) : null}
 
-      {(step === "id" || step === "checking") && photos ? <IdCapture onDone={sendId} busy={step === "checking"} needCard={checks.id_card} /> : null}
+      {(step === "id" || step === "checking") && photos ? <IdCapture onDone={sendId} busy={step === "checking"} needCard /> : null}
       {step === "checking" && !photos ? <section className="card p-5 sm:p-6"><p className="flex items-center gap-2 text-[15px]"><span className="size-4 animate-spin rounded-full border-2 border-current border-r-transparent" />Getting your interview ready…</p></section> : null}
 
       {step === "failed" && check ? (
@@ -164,8 +167,8 @@ export function StudentInterview({ caseId, minutes, open: windowOpen, closes, re
 
       {step === "passed" ? (
         <section className="card space-y-4 p-5 sm:p-6">
-          <p className="flex items-center gap-2 text-[18px] font-semibold"><CheckCircleFilled className="size-5 text-success" />{checks.id_card ? "Identity confirmed" : "Ready when you are"}</p>
-          <p className="text-[15px] leading-[23px] text-label-2">{checks.id_card ? "You can put your ID away. " : ""}Next: a short briefing, then the interview opens full screen. The AI interviewer asks the questions your assessors chose, one at a time. It lasts {minutes} minutes.</p>
+          <p className="flex items-center gap-2 text-[18px] font-semibold"><CheckCircleFilled className="size-5 text-success" />{enforced ? "Identity confirmed" : "Thank you: your photos are taken"}</p>
+          <p className="text-[15px] leading-[23px] text-label-2">You can put your ID away. Next: a short briefing, then the interview opens full screen. The AI interviewer asks the questions your assessors chose, one at a time. It lasts {minutes} minutes.</p>
           <Button size="lg" onClick={() => void call.begin()}>Go to the briefing</Button>
         </section>
       ) : null}

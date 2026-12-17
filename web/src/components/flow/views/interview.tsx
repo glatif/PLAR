@@ -11,7 +11,7 @@ import { usageCost } from "@/lib/interview-lab/usage";
 // everyone on the case sees the attempts and the ID check result; the assessors watch the recording.
 
 type Attempt = FullCase["attempts"][number];
-type IdCheck = { passed?: boolean; skipped?: boolean; account_name?: string; request_name?: string; checks?: { id_card?: boolean; name?: boolean; same_person?: boolean }; score?: number; physical?: boolean; name_match?: boolean; document_type?: string; full_name?: string; date_of_birth?: string; id_last4?: string; reasons?: string[]; model?: string } | null;
+type IdCheck = { passed?: boolean; enforced?: boolean; ai_passed?: boolean; skipped?: boolean; account_name?: string; request_name?: string; checks?: { id_card?: boolean; name?: boolean; same_person?: boolean }; score?: number; physical?: boolean; name_match?: boolean; document_type?: string; full_name?: string; date_of_birth?: string; id_last4?: string; reasons?: string[]; model?: string } | null;
 type Line = { who: string; text: string; at?: number };
 type Note_ = { q: number; status: string; note: string; at: number };
 type Act = { at: number; kind: string; detail?: string };
@@ -36,7 +36,9 @@ export function IdCheckFacts({ a }: { a: Attempt }) {
   return (
     <div className="space-y-2">
       <Facts items={[
-        ["Result", <span key="r" className="inline-flex items-center gap-2">{k.passed ? <Badge tone="success">Passed</Badge> : <Badge tone="warning">Didn&rsquo;t pass</Badge>}<span className="text-label-2">try {a.id_tries} of 3</span></span>],
+        ["Result", k.enforced === false
+          ? <span key="r" className="inline-flex flex-wrap items-center gap-2"><Badge>Not enforced</Badge>{k.ai_passed ? <Badge tone="success">AI: would pass</Badge> : <Badge tone="warning">AI: wouldn&rsquo;t pass</Badge>}<span className="text-label-2">The check was switched off, so the student wasn&rsquo;t shown this and went on.</span></span>
+          : <span key="r" className="inline-flex items-center gap-2">{k.passed ? <Badge tone="success">Passed</Badge> : <Badge tone="warning">Didn&rsquo;t pass</Badge>}<span className="text-label-2">try {a.id_tries} of 3</span></span>],
         ["Same person", `${k.score ?? 0}% (passes at 30%)`],
         ["Physical card", k.physical ? "Yes" : "No: a digital or printed copy"],
         ["ID", [k.document_type, k.id_last4 ? `ending ${k.id_last4}` : ""].filter(Boolean).join(", ") || "—"],

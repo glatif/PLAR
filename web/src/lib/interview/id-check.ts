@@ -14,6 +14,10 @@ export const ID_TRIES = 3;
 export type IdResult = {
   passed: boolean;
   skipped?: boolean;
+  /** false: the admin's photo ID switch is off, so the result is kept for staff but never stops the student. */
+  enforced?: boolean;
+  /** What the AI itself concluded (kept when the check isn't enforced). */
+  ai_passed?: boolean;
   account_name?: string;
   request_name?: string;
   checks?: { id_card: boolean; name: boolean; same_person: boolean };

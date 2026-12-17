@@ -143,11 +143,11 @@ The project lead asked whether the check matches the name and face throughout. I
 
 | Check | When it's on |
 |---|---|
-| **Photo ID** | The student holds up their physical ID. AI checks it's a real card and that the face matches its photo (30% or more). |
+| **Photo ID** ("Enforce the photo ID check") | **The photos are always taken and checked** (decision later on 2026-12-17): a face photo, then the physical ID, checked by AI. **On:** a non-physical card or a face match below 30% stops the student, with the reasons, retakes and "explain and reschedule". **Off:** the result is kept for staff, marked "not enforced" (with what the AI concluded), but the student sees no score or reasons and goes on to the interview whatever the result. |
 | **Name on the ID** | The name on the card must match the student's **legal name** on the account, or the name in their original request. It no longer uses a preferred name. If the account and request names differ, staff see both. Needs the photo ID check on. |
 | **Same person throughout** | A face photo is taken at the start. During the call, a camera still is taken about 20 seconds in and then every 5 minutes. AI compares each still with the face photo. Below 30% is flagged for the assessors with its time; **the call is never stopped**. The face photo is deleted about 20 seconds after the interview is saved. |
 
-**With the photo ID check off**, the student goes straight from "Start my interview" to the briefing; with only "same person" on, they take a face photo first. The case records the gap: "No photo ID check (turned off by an admin)". Database: `20261217140000_interview_checks.sql`, test `014_interview_checks.test.sql`.
+**With the photo ID check off**, the student still takes both photos; after the check they see "Thank you: your photos are taken" and go on. The case records "Photo ID taken; AI check not enforced (turned off by an admin): NN% match". The switches are on **Admin → AI settings** (`/workspace/admin/ai`), in the panel "Student interview: identity checks". Database: `20261217150000_id_check_not_enforced.sql`. Database: `20261217140000_interview_checks.sql`, test `014_interview_checks.test.sql`.
 
 ## 7. Built (2026-12-17)
 

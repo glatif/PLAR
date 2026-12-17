@@ -93,7 +93,7 @@ if (await student.getByRole("button", { name: "Take the photo" }).isVisible().ca
   if (card) { await student.waitForTimeout(800); await student.getByRole("button", { name: "Take the photo" }).click(); }
   await student.getByRole("button", { name: card ? "Check my ID" : "Use this photo" }).click();
   const t = Date.now();
-  await student.getByText(/Identity confirmed|Ready when you are|couldn.t confirm your identity/).first().waitFor({ timeout: 90_000 });
+  await student.getByText(/Identity confirmed|Ready when you are|your photos are taken|couldn.t confirm your identity/).first().waitFor({ timeout: 90_000 });
   console.log(`  (checked in ${((Date.now() - t) / 1000).toFixed(1)} s)`);
 } else console.log("  (no photos: the checks are off)");
 }
@@ -110,6 +110,7 @@ if (!pass) {
 
   console.log("\nThe advisor reads the note and reopens it");
   await advisor.goto(`${APP}/workspace/advisor/cases/${REF}?tab=interview`);
+  await advisor.getByText("The student wrote").first().waitFor().catch(() => {});
   ok("the advisor sees the note", /Testing with a synthetic account/.test(await body(advisor)));
   ok("and the check's result, without the card's other details", /Didn.t pass/.test(await body(advisor)) && !/address|eye/i.test(await body(advisor)));
   await advisor.getByRole("button", { name: "Reopen the interview" }).click();
@@ -118,7 +119,8 @@ if (!pass) {
   await student.getByRole("button", { name: "Start my interview" }).waitFor();
   ok("the student can start again", await student.getByRole("button", { name: "Start my interview" }).isEnabled());
 } else {
-  ok("the student can go on to the interview", /Identity confirmed|Ready when you are/.test(said));
+  ok("the student can go on to the interview", /Identity confirmed|Ready when you are|your photos are taken/.test(said));
+  if (/your photos are taken/.test(said)) ok("with the check not enforced, no score or reasons are shown", !/%|Here.s why|couldn.t/.test(said));
   console.log("\nThe call");
   await student.getByRole("button", { name: "Go to the briefing" }).click();
   await student.getByRole("checkbox").check();
