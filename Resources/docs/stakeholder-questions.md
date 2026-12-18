@@ -101,7 +101,7 @@ Does policy ED-2.0 allow it? Would the promise to students that they will "be in
 - *Source:* P1-J; P2-I p.65.
 
 <a id="q-int-6"></a>
-**Q-INT-6. Identity verification before the interview.** We propose that the student shows photo ID to the camera before the Discussion of Learning. The platform captures it, AI helps read and compare it, and **a person (e.g. the advisor who connects the call) confirms the match**. ID images are deleted soon afterwards. Is this wanted? Is automated face matching acceptable, or should the comparison stay a human visual check?
+**Q-INT-6. Identity verification before the interview.** We propose that the student shows photo ID to the camera before the Discussion of Learning. The platform captures it, AI helps read and compare it, and **a person (e.g. the advisor who connects the call) confirms the match**. ID images are deleted soon afterwards. Is this wanted? Is automated face matching acceptable, or should the comparison stay a human visual check? *(Update 2026-12-17: for the AI interview the platform now checks with AI and no person, below 30% asking the student to wait and explain; it keeps only the ID type, name, date of birth and last four characters of the ID number. Please say whether that is acceptable.)*
 - *Ask:* Director, Privacy Office.
 - *Why it matters:* ID images are sensitive and close to biometric data. The answer decides whether we build ID capture, how matching works, and what consent and retention are needed. See [15 §4](15-technical-approach.md#4-identity-verification-technical-design).
 - *Source:* today the chair confirms identity verbally (P1-E), and the interview checks authenticity (P1-B p.23, p.41). A photo-ID check is our proposal.
@@ -117,6 +117,12 @@ Does policy ED-2.0 allow it? Would the promise to students that they will "be in
 - *Ask:* Director, Advisors.
 - *Why it matters:* the verification workflow, permissions and fallback path.
 - *Source:* not covered.
+
+<a id="q-int-9"></a>
+**Q-INT-9. AI notes on the recorded interview.** On the platform (synthetic data only), AI watches the recorded interview and gives the assessors moments worth watching for each competency, plus five "integrity" scores from 0 to 5 with their moments: eye movements, response timing, speech pattern, other people or voices, and screen and keyboard. It gives no ratings or credit. Are notes like these acceptable to assessors, as prompts for a person to check? Should any of the five be left out?
+- *Ask:* Director, Assessors, Privacy Office.
+- *Why it matters:* fairness and how much weight assessors might give AI notes.
+- *Source:* not covered (team proposal, built for demonstration 2026-12-17).
 
 ## 3. End-to-end workflow and systems
 
@@ -307,6 +313,12 @@ Does policy ED-2.0 allow it? Would the promise to students that they will "be in
 - *Ask:* Assessors, IT.
 - *Why it matters:* authentication, and what data the assessment workspace needs.
 - *Source:* P1-B p.19, p.41; P2-I p.14. Assessors may be former faculty (P2-I p.71).
+
+<a id="q-assess-7"></a>
+**Q-ASSESS-7. The pre-interview meeting and disagreements.** The platform gives the pair a shared question board, an optional meeting time with a link to their own call, and a two-person lock. Is the meeting required, or can a pair that agrees on the board skip it? Do assessors meet by Zoom, Teams or phone today? If they can't agree on the questions, who should settle it (the Manager, the Director)? Is two weeks the right deadline for preparing?
+- *Ask:* Director, Assessors.
+- *Why it matters:* the board's lock rules, who gets the "settle" step, and the default deadlines.
+- *Source:* P1-B p.12–13, p.21–23 (exchange and meeting); disagreements about questions not covered.
 
 <a id="q-ai-1"></a>
 **Q-AI-1. TRU AI policy.** Is there TRU policy or guidance on using AI in assessment, and on sending student data to AI services?

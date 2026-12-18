@@ -125,7 +125,7 @@ The student goes through these steps in order:
 **After the interview (assessors)**
 - The Interview tab shows the recording, the timed transcript, the AI's progress notes, the activity tally and the ID check result.
 - The assessors watch it and take notes per competency, as now, then mark the interview completed.
-- No AI ratings (Q-SCOPE-2). The integrity meters are kept for a later step, after the department answers Q-INT-4.
+- No AI ratings (Q-SCOPE-2). Since later on 2026-12-17, an AI review gives the assessors moments to watch and the five integrity meters, for a person to check (§6c).
 
 ## 6. The ID check prompt (data minimisation)
 
@@ -197,8 +197,21 @@ The project lead asked for AI feedback on the student's interview, with the inte
 - With `-- --pass` (a development server with the ID check skipped): a 75-second call. The AI interviewer opened ("This is your Discussion of Learning… about thirty minutes") and followed up on the spoken answer. The recording uploaded in 2 parts. The assessor loaded the recording and the transcript.
 - The interview lab still passes after moving the call into the shared file.
 
+**Added later on 2026-12-17:**
+- The admin switches for the identity checks (§6a).
+- Reconnecting after a drop (§6b).
+- The AI review with the integrity meters, and the seamless player (§6c).
+- **Snapshots keep locks:** Admin → Testing's restore put the questions back, which the board's trigger took as a change and undid any lock. The restore now marks itself (`20261217180000_restore_keeps_locks.sql`).
+- **"Saved" shown** beside the credit recommendation.
+
+**Tested by hand (project lead, Alex M., PLAR-2026-102)**, the whole flow:
+- the question board, and the AI interview (3 minutes, ID 95%, not enforced);
+- the AI review;
+- final ratings, the report, logging, review and decision.
+
+The case was then reloaded to "question board, before Jordan locks".
+
 **Not built yet:**
-- AI "moments worth watching" for the assessors, and the integrity meters on case interviews.
 - Email notices: tasks only, since email is waiting on DNS.
 - An availability poll for the meeting: one assessor proposes a time and the other changes it.
 - Recordings aren't copied into Admin → Testing snapshots.
@@ -208,4 +221,5 @@ The project lead asked for AI feedback on the student's interview, with the inte
 - Do assessors meet by Zoom, Teams or phone today, and is the meeting required, or can a case skip it when the board settles everything?
 - Who settles a disagreement about questions? The Manager or Director is our assumption.
 - Is an AI-conducted interview wanted (Q-INT-1)? Is automated identity checking without a person acceptable (Q-INT-6)? This includes the 30% threshold and keeping only the fields above.
+- Are AI integrity meters and "moments to watch" acceptable to assessors, as notes for a person to check (Q-INT-9)?
 - How long are interview recordings kept, and who may watch them (Q-INT-2)?

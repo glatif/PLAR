@@ -25,8 +25,8 @@ The case study is course-based: a self-taught web designer asking for **COMP 268
 | portfolio | Student | Sends for feedback, or submits the final |
 | feedback | Advisor (detailed, second, then final with the checklist) | Feedback released, or sent for approval |
 | approval | Manager (adjustable): approve, then choose chair and writer | Two assessors assigned |
-| assessment | Both assessors, **privately**; then they compare and prepare | Both submitted and ready |
-| interview | Advisor books and confirms identity; assessors interview | Interview completed |
+| assessment | Both assessors, **privately**; then the **question board**: they agree and both lock the questions (the Manager or Director can settle) | Both locked |
+| interview | Advisor sets up the **AI interview** (or books a person); the student takes it from their portal after an AI ID check; AI review for the assessors; assessors watch and complete it | Interview completed |
 | report | Assessors: consensus, then writer drafts, chair reviews | Report submitted |
 | review | Advisor logs; Manager reviews | Endorsed (or returned) |
 | decision | Director | Decided |
@@ -68,7 +68,7 @@ Model: `google/gemini-4-hydrogen` through OpenRouter (project lead, 2026-11-24).
 | 10 | Report check | Manager, Director | Does the award match the story? |
 | 11 | Decision brief | Director | One-page summary and flags |
 
-The AI voice interview (admin lab only for now), and the proposal for bringing it into the interview stage, are in [20-ai-interview.md](20-ai-interview.md).
+The AI voice interview: the admin lab in [20-ai-interview.md](20-ai-interview.md); the question board and the student's AI interview in the case (built 2026-12-17) in [21-question-board-and-ai-interview.md](21-question-board-and-ai-interview.md).
 
 ## 5. Pages
 

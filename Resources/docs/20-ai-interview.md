@@ -254,7 +254,7 @@ We stay on Google directly.
 
 ## 7. Bringing the AI interview into the case (proposal; built for synthetic data 2026-12-17)
 
-**Update 2026-12-17:** the project lead decided to build this path, with one change: the ID check is done by AI **with no person approving it** (below 30% confidence the student waits, sees why, and can explain; the advisor reschedules). It is built and tested with synthetic data: [21-question-board-and-ai-interview.md](21-question-board-and-ai-interview.md) §5–7. Still to settle with the department before real students: the questions below. The AI notes on "moments worth watching" (step 4) and the integrity meters are not yet run on case interviews.
+**Update 2026-12-17:** the project lead decided to build this path, with one change: the ID check is done by AI **with no person approving it** (below 30% confidence the student waits, sees why, and can explain; the advisor reschedules). It is built and tested with synthetic data: [21-question-board-and-ai-interview.md](21-question-board-and-ai-interview.md) §5–7. Still to settle with the department before real students: the questions below. Since later the same day, step 4 is built too: an AI review (`google/gemini-4-hydrogen` through OpenRouter) gives the assessors moments to watch per competency and the five integrity meters, with no ratings ([21](21-question-board-and-ai-interview.md) §6c). A dropped call reconnects, and the identity checks are admin switches (§6a–6b).
 
 Recommended form: **variant I-3, AI asks and assessors review the recording**, with people still making every judgement. It needs Q-INT-1, Q-INT-2 and Q-INT-4 answered first. I-4 (AI asks and AI assesses) is **not** recommended.
 
